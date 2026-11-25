@@ -103,7 +103,8 @@
               {% set summaryValue = (points | last).value %}
             {% endif %}
             {% set class = summaryValue | format_values(row.item.cssClass) %}
-            <td class="{{column.stop == column.dayStop ? 'day-last' : ''}} {{column.start == nowColumn.start ? 'now' : ''}} {{class}}"
+            {% set cellPending = cell_has_pending(row=row, column=column) %}
+            <td class="{{column.stop == column.dayStop ? 'day-last' : ''}} {{column.start == nowColumn.start ? 'now' : ''}} {{class}} {{cellPending ? 'pending' : ''}}"
               onclick="{% if points is not empty and row.item.type.string != 'text_icon' %}
                          c.showObsDialog('{{row.item.conceptUuidsList}}', {{column.start.millis}}, {{column.stop.millis}});
                        {% endif %}">
@@ -196,7 +197,7 @@
                     {% set given = executionTimes | length %}
                     {% set status = (given < scheduled) ? 'underdose' : (given > scheduled) ? 'overdose' : (scheduled > 0) ? 'full-dose' : '' %}
 
-                    <div class="division {{past ? 'past' : ''}} {{current ? 'now' : ''}} {{future ? 'future' : ''}} {{status}} {{stop ? 'stop' : ''}}">
+                    <div class="division {{past ? 'past' : ''}} {{current ? 'now' : ''}} {{future ? 'future' : ''}} {{status}} {{stop ? 'stop' : ''}} {{executionHistory.pending[divisionIndex] ? 'pending' : ''}}">
                       {% for percentage in executionTimes %}
                         <div class="execution" style="left: {{percentage}}%"></div>
                       {% endfor %}
@@ -255,7 +256,7 @@
         {% set values = tile.points | values %}
         {% set class = values | format_values(tile.item.cssClass) %}
         {% set style = values | format_values(tile.item.cssStyle) %}
-      <div class="tile concept-{{id}} {{class}}" onclick="c.showObsDialog('{{tile.item.conceptUuidsList}}');">
+      <div class="tile concept-{{id}} {{class}} {{tile.pending ? 'pending' : ''}}" onclick="c.showObsDialog('{{tile.item.conceptUuidsList}}');">
           <div class="heading">{{tile.item.label}}</div>
           <div class="value">{{values | format_values(tile.item.format) | line_break_html | raw}}</div>
           <div class="caption">{{values | format_values(tile.item.captionFormat) | line_break_html | raw}}</div>
@@ -274,7 +275,7 @@
           {% set values = tile.points | values %}
           {% set class = values | format_values(tile.item.cssClass) %}
           {% set style = values | format_values(tile.item.cssStyle) %}
-          <div class="tile concept-{{id}} {{class}}" onclick="c.showObsDialog('{{tile.item.conceptUuidsList}}');">
+          <div class="tile concept-{{id}} {{class}} {{tile.pending ? 'pending' : ''}}" onclick="c.showObsDialog('{{tile.item.conceptUuidsList}}');">
             <div class="heading">{{tile.item.label}}</div>
             <div class="value">{{values | format_values(tile.item.format) | line_break_html | raw}}</div>
             <div class="caption">{{values | format_values(tile.item.captionFormat) | line_break_html | raw}}</div>

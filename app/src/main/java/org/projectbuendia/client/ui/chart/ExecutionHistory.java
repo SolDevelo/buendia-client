@@ -12,7 +12,9 @@ import org.projectbuendia.models.Order;
 import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * A sparse infinite list that maps division indexes to the execution times
@@ -22,6 +24,7 @@ import java.util.List;
 public class ExecutionHistory extends AbstractList<List<Integer>> {
     private final Order order;
     private final SparseArray<List<Integer>> timesByIndex = new SparseArray<>();
+    private final Set<Integer> pendingIndexes = new HashSet<>();
 
     private static final List<Integer> EMPTY_LIST = ImmutableList.of();
 
@@ -37,6 +40,11 @@ public class ExecutionHistory extends AbstractList<List<Integer>> {
 
     /** Adds an execution time to the set of times for this order. */
     public void add(DateTime time) {
+        add(time, false);
+    }
+
+    /** Adds an execution time; a pending one (still in the outbox) marks its division. */
+    public void add(DateTime time, boolean pending) {
         if (order == null) {
             throw new UnsupportedOperationException();
         }
@@ -49,6 +57,20 @@ public class ExecutionHistory extends AbstractList<List<Integer>> {
         long durationMillis = division.toDurationMillis();
         int percentage = (int) (100 * (time.getMillis() - startMillis) / durationMillis);
         timesByIndex.get(index).add(percentage);
+        if (pending) pendingIndexes.add(index);
+    }
+
+    /** Per division index: whether any execution in it is pending (template: pending[i]). */
+    public List<Boolean> getPending() {
+        return new AbstractList<Boolean>() {
+            @Override public Boolean get(int index) {
+                return pendingIndexes.contains(index);
+            }
+
+            @Override public int size() {
+                return Integer.MAX_VALUE;
+            }
+        };
     }
 
     /** Sorts all the lists of execution times within each division. */

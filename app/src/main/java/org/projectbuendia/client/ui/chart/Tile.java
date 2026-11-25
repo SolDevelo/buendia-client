@@ -23,8 +23,16 @@ public class Tile {
         DEFAULTS.put("time", new ChartItem("", "", false, null, "{1,time,HH:mm}", "", "", "", ""));
     }
 
+    /** True when the tile's latest observation is still in the outbox, not yet on the server. */
+    public final boolean pending;
+
     public Tile(@Nonnull ChartItem item, @Nonnull ObsPoint[] points) {
+        this(item, points, false);
+    }
+
+    public Tile(@Nonnull ChartItem item, @Nonnull ObsPoint[] points, boolean pending) {
         this.item = item.withDefaults(DEFAULTS.get(item.type));
         this.points = points;
+        this.pending = pending;
     }
 }

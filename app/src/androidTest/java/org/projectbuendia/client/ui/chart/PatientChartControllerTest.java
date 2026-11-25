@@ -44,6 +44,7 @@ import org.projectbuendia.client.ui.chart.PatientChartController.MinimalHandler;
 import org.projectbuendia.client.ui.chart.PatientChartController.OdkResultSender;
 
 import java.util.ArrayDeque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -128,7 +129,8 @@ public final class PatientChartControllerTest {
         mFakeHandler.runUntilEmpty();
         // THEN the controller puts observations on the UI
         verify(mMockUi).updateTilesAndGrid(
-                mFakeChart, recentObservations, allObservations, ImmutableList.of());
+                mFakeChart, recentObservations, allObservations, ImmutableList.of(),
+                new HashSet<>());
     }
 
     /** Tests that the UI is given updated patient data when patient data is fetched. */

@@ -38,6 +38,7 @@ import org.projectbuendia.client.events.actions.OrderStopRequestedEvent;
 import org.projectbuendia.client.events.data.EncounterAddFailedEvent;
 import org.projectbuendia.client.events.data.ItemDeletedEvent;
 import org.projectbuendia.client.events.data.ItemLoadedEvent;
+import org.projectbuendia.client.events.data.OutboxChangedEvent;
 import org.projectbuendia.client.events.data.PatientUpdateFailedEvent;
 import org.projectbuendia.client.events.sync.SyncSucceededEvent;
 import org.projectbuendia.client.json.Datatype;
@@ -54,6 +55,7 @@ import org.projectbuendia.models.Order;
 import org.projectbuendia.models.Patient;
 import org.projectbuendia.client.sync.ChartDataHelper;
 import org.projectbuendia.client.sync.ConceptService;
+import org.projectbuendia.client.sync.outbox.Outbox;
 import org.projectbuendia.client.utils.EventBusRegistrationInterface;
 import org.projectbuendia.client.utils.Logger;
 import org.projectbuendia.client.utils.Utils;
@@ -61,8 +63,10 @@ import org.projectbuendia.client.utils.Utils;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import javax.annotation.Nullable;
 
@@ -124,7 +128,7 @@ public final class PatientChartController implements ChartRenderer.JsInterface {
 
         /** Updates the UI showing the history of observations and orders for this patient. */
         void updateTilesAndGrid(Chart chart, Map<String, Obs> latestObservations,
-            List<Obs> observations, List<Order> orders);
+            List<Obs> observations, List<Order> orders, Set<String> pendingObsUuids);
 
         /** Updates the UI with the patient's personal details (name, sex, etc.) */
         void updatePatientDetailsUi(Patient patient);
@@ -451,10 +455,16 @@ public final class PatientChartController implements ChartRenderer.JsInterface {
         if (!mCharts.isEmpty()) {
             mUi.updateTilesAndGrid(
                 mCharts.get(mChartIndex),
-                latestObservations, mObservations, orders);
+                latestObservations, mObservations, orders, getPendingObsUuids());
         }
 
         LOG.finish("updatePatientObsUi");
+    }
+
+    /** Observations saved here that the server has not confirmed (EVO-48 outbox). */
+    private Set<String> getPendingObsUuids() {
+        Outbox outbox = App.getOutbox();  // null if the app was not fully started
+        return outbox != null ? outbox.pendingObsUuids(mPatientUuid) : new HashSet<>();
     }
 
     public List<Chart> getCharts(){
@@ -500,6 +510,12 @@ public final class PatientChartController implements ChartRenderer.JsInterface {
 
     @SuppressWarnings("unused") // Called by reflection from EventBus.
     private final class EventSubscriber {
+
+        public void onEventMainThread(OutboxChangedEvent event) {
+            if (eq(event.patientUuid, mPatientUuid)) {
+                updatePatientObsUi(); // an item was confirmed or refused: the pending mark changes
+            }
+        }
 
         public void onEventMainThread(SyncSucceededEvent event) {
             updatePatientObsUi(); // if the sync fetched observations

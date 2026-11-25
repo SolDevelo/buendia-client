@@ -199,3 +199,6 @@ th.command { /* should match @style/ActionButton */
 .borderline { color: #aa6600; }
 .normal { color: #4caf50; }
 
+
+/* EVO-48C: saved on this tablet, not yet confirmed by the server (minimal mark; row 55.3 owns the final look). */
+.pending { color: #757575; font-style: italic; text-decoration: underline dotted; }

@@ -57,6 +57,7 @@ import org.projectbuendia.client.utils.Utils;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import javax.annotation.Nonnull;
 import javax.inject.Inject;
@@ -300,8 +301,9 @@ public final class PatientChartActivity extends LoggedInActivity {
         }
 
         @Override public void updateTilesAndGrid(Chart chart, Map<String, Obs> latestObservations,
-            List<Obs> observations, List<Order> orders) {
-            mChartRenderer.render(chart, latestObservations, observations, orders, mController);
+            List<Obs> observations, List<Order> orders, Set<String> pendingObsUuids) {
+            mChartRenderer.render(
+                chart, latestObservations, observations, orders, pendingObsUuids, mController);
         }
 
         @Override public void updatePatientDetailsUi(Patient patient) {

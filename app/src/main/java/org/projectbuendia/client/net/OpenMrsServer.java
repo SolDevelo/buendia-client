@@ -245,7 +245,12 @@ public class OpenMrsServer implements Server {
         } catch (JSONException e) {
             throw new IllegalArgumentException("Unable to serialize the encounter to JSON.", e);
         }
+        addEncounter(json, successListener, errorListener);
+    }
 
+    @Override public void addEncounter(JSONObject json,
+                                       final Response.Listener<JsonEncounter> successListener,
+                                       final Response.ErrorListener errorListener) {
         OpenMrsJsonRequest request = mRequestFactory.newOpenMrsJsonRequest(
             mConnectionDetails,
             "/encounters",

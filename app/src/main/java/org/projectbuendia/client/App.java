@@ -36,6 +36,7 @@ import org.projectbuendia.client.sync.ChartDataHelper;
 import org.projectbuendia.client.sync.ConceptService;
 import org.projectbuendia.client.sync.Database;
 import org.projectbuendia.client.sync.SyncManager;
+import org.projectbuendia.client.sync.outbox.Outbox;
 import org.projectbuendia.client.updater.UpdateManager;
 import org.projectbuendia.client.user.UserManager;
 import org.projectbuendia.client.utils.Intl;
@@ -79,6 +80,7 @@ public class App extends Application {
     private static OpenMrsConnectionDetails sConnectionDetails;
     private static Server sServer;
     private static ConceptService sConceptService;
+    private static Outbox sOutbox;
 
     private ObjectGraph mObjectGraph;
     @Inject AppModel mModel;
@@ -187,6 +189,10 @@ public class App extends Application {
         return sServer;
     }
 
+    public static synchronized Outbox getOutbox() {
+        return sOutbox;
+    }
+
     public static synchronized ConceptService getConceptService() {
         return sConceptService;
     }
@@ -228,6 +234,8 @@ public class App extends Application {
             sConnectionDetails = mOpenMrsConnectionDetails;
             sServer = mServer;
             sConceptService = new ConceptService(getContentResolver());
+            sOutbox = new Outbox(this);
+            sOutbox.startUp(getContentResolver());
             mHealthMonitor.start();
         }
     }
@@ -238,6 +246,12 @@ public class App extends Application {
         sSyncManager.stopSyncing(() -> {
             try {
                 clearDatabase();
+                // Unsent items of the (possibly new) server go back into the fresh cache.
+                try {
+                    sOutbox.rematerialize(getContext().getContentResolver());
+                } catch (Throwable t) {
+                    LOG.e(t, "Failed to restore unsent items to the cache");
+                }
                 clearMemoryState();
                 clearOdkFiles();
                 LOG.i("reset(): Completed");
