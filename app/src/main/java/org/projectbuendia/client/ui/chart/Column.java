@@ -8,7 +8,9 @@ import org.projectbuendia.models.ObsPoint;
 import org.projectbuendia.client.utils.Utils;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.SortedSet;
 
 /** A column (containing the data for its observations) in the patient history grid. */
@@ -19,6 +21,8 @@ public class Column {
     public final String dayLabel;
     public final Map<String, SortedSet<ObsPoint>> pointSetByConceptUuid = new HashMap<>();
     public final Map<String, Integer> executionCountsByOrderUuid = new HashMap<>();
+    /** Concepts with an observation in this column that is still in the outbox. */
+    public final Set<String> pendingConceptUuids = new HashSet<>();
 
     public Column(ReadableInstant start, ReadableInstant stop, String dayLabel) {
         this.date = new LocalDate(start);

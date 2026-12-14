@@ -59,6 +59,7 @@ public class PebbleExtension extends AbstractExtension {
         functions.put("get_string", new GetStringFunction());
         functions.put("get_latest_point", new GetLatestPointFunction());
         functions.put("get_all_points", new GetAllPointsFunction());
+        functions.put("cell_has_pending", new CellHasPendingFunction());
         functions.put("interval_contains", new IntervalContainsFunction());
         functions.put("intervals_overlap", new IntervalsOverlapFunction());
         functions.put("get_order_divisions", new GetOrderDivisionsFunction());
@@ -313,6 +314,22 @@ public class PebbleExtension extends AbstractExtension {
             Row row = (Row) args.get("row");
             Column column = (Column) args.get("column");
             return column.pointSetByConceptUuid.get(row.item.conceptUuids[0]);
+        }
+    }
+
+    /** cell_has_pending(row, column) -> whether the cell holds an observation still in the outbox */
+    static class CellHasPendingFunction implements Function {
+        @Override public List<String> getArgumentNames() {
+            return ImmutableList.of("row", "column");
+        }
+
+        @Override public Object execute(Map<String, Object> args) {
+            Row row = (Row) args.get("row");
+            Column column = (Column) args.get("column");
+            for (String uuid : row.item.conceptUuids) {
+                if (column.pendingConceptUuids.contains(uuid)) return true;
+            }
+            return false;
         }
     }
 

@@ -30,6 +30,7 @@ import com.google.common.collect.Sets;
 
 import org.joda.time.DateTime;
 import org.joda.time.Instant;
+import org.projectbuendia.client.App;
 import org.projectbuendia.client.R;
 import org.projectbuendia.client.providers.BuendiaProvider;
 import org.projectbuendia.client.providers.Contracts.Bookmarks;
@@ -128,6 +129,14 @@ public class BuendiaSyncEngine implements SyncEngine {
         LOG.start("sync", "options = %s", options);
 
         broadcastSyncProgress(0, 1, R.string.sync_in_progress);
+
+        // EVO-48: send queued writes first, so the phases below fetch them back as confirmed.
+        // Outside the phases' savepoint; a failure here must not stop the sync.
+        try {
+            App.getOutbox().flush();
+        } catch (Throwable e) {
+            LOG.e(e, "Outbox flush failed; syncing anyway");
+        }
 
         BuendiaProvider provider = (BuendiaProvider) client.getLocalContentProvider();
         try (DatabaseTransaction tx = provider.startTransaction(SAVEPOINT_NAME)) {

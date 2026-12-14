@@ -79,6 +79,7 @@ public class ChartRenderer {
 
     private List<Obs> mLastRenderedObs;  // last set of observations rendered
     private List<Order> mLastRenderedOrders;  // last set of orders rendered
+    private Set<String> mLastRenderedPending;  // last set of pending obs uuids rendered
     private int mLastRenderedZoomIndex;  // last zoom level index rendered
     private String mLastChartName = "";
 
@@ -115,7 +116,7 @@ public class ChartRenderer {
     // TODO/cleanup: Have this take the types that getObservations and getLatestObservations return.
     public void render(Chart chart, Map<String, Obs> latestObservations,
                        @Nonnull List<Obs> observations, @Nonnull List<Order> orders,
-                       JsInterface controllerInterface) {
+                       @Nonnull Set<String> pendingObsUuids, JsInterface controllerInterface) {
         if (chart == null) {
             mView.loadUrl("file:///android_asset/no_chart.html");
             return;
@@ -123,8 +124,9 @@ public class ChartRenderer {
         if (eq(mLastChartName, chart.name) &&
             mLastRenderedZoomIndex == mSettings.getChartZoomIndex() &&
             eq(observations, mLastRenderedObs) &&
-            eq(orders, mLastRenderedOrders)) {
-            LOG.i("%d observations, %d orders, and zoom index %d unchanged; skipping render", observations.size(), orders.size(), mSettings.getChartZoomIndex());
+            eq(orders, mLastRenderedOrders) &&
+            eq(pendingObsUuids, mLastRenderedPending)) {  // a confirmed send changes only this
+            LOG.i("%d observations, %d orders, pending marks and zoom index %d unchanged; skipping render", observations.size(), orders.size(), mSettings.getChartZoomIndex());
             return;
         }
 
@@ -141,7 +143,7 @@ public class ChartRenderer {
         mView.addJavascriptInterface(controllerInterface, "c");
         mView.setWebChromeClient(new WebChromeClient());
         String html = new GridHtmlGenerator(
-            chart, latestObservations, observations, orders).getHtml();
+            chart, latestObservations, observations, orders, pendingObsUuids).getHtml();
 
         LOG.elapsed("render", "HTML generated");
 
@@ -169,6 +171,7 @@ public class ChartRenderer {
         mLastRenderedZoomIndex = mSettings.getChartZoomIndex();
         mLastRenderedObs = observations;
         mLastRenderedOrders = orders;
+        mLastRenderedPending = new HashSet<>(pendingObsUuids);
 
         LOG.start("ChartJS");
     }
@@ -196,10 +199,12 @@ public class ChartRenderer {
         List<RowGroup> mRowGroups = new ArrayList<>();
         SortedMap<Long, Column> mColumnsByStartMillis = new TreeMap<>();  // ordered by start millis
         Set<String> mConceptsToDump = new HashSet<>();  // concepts whose data to dump in JSON
+        Set<String> mPendingObsUuids;  // observations still in the outbox
 
         GridHtmlGenerator(Chart chart, Map<String, Obs> latestObservations,
-                          List<Obs> observations, List<Order> orders) {
+                          List<Obs> observations, List<Order> orders, Set<String> pendingObsUuids) {
             LOG.start("GridHtmlGenerator");
+            mPendingObsUuids = pendingObsUuids;
 
             mOrders = orders;
             mNow = DateTime.now();
@@ -232,8 +237,12 @@ public class ChartRenderer {
             List<Tile> tiles = new ArrayList<>();
             for (ChartItem item : section.items) {
                 List<ObsPoint> points = new ArrayList<>();
+                boolean pending = false;
                 for (String uuid : item.conceptUuids) {
                     Obs obs = observations.get(uuid);
+                    if (obs != null && obs.uuid != null && mPendingObsUuids.contains(obs.uuid)) {
+                        pending = true;
+                    }
                     if (eq(uuid, ConceptUuids.PLACEMENT_UUID)) {
                         // Special case: a placement value is split into
                         // two values, a location and a bed number.
@@ -250,7 +259,7 @@ public class ChartRenderer {
                         points.add(obs != null ? obs.getObsPoint() : null);
                     }
                 }
-                tiles.add(new Tile(item, points.toArray(new ObsPoint[0])));
+                tiles.add(new Tile(item, points.toArray(new ObsPoint[0]), pending));
                 if (!item.script.trim().isEmpty()) {
                     mConceptsToDump.addAll(Arrays.asList(item.conceptUuids));
                 }
@@ -280,7 +289,7 @@ public class ChartRenderer {
                         if (!mExecutionHistories.containsKey(order.uuid)) {
                             mExecutionHistories.put(order.uuid, new ExecutionHistory(order));
                         }
-                        mExecutionHistories.get(order.uuid).add(obs.time);
+                        mExecutionHistories.get(order.uuid).add(obs.time, isPending(obs));
                     }
                 } else {
                     addObs(getColumnContainingTime(obs.time), obs);
@@ -352,7 +361,12 @@ public class ChartRenderer {
             return (admitDay >= 1) ? mResources.getString(R.string.day_n, admitDay) : "";
         }
 
+        boolean isPending(Obs obs) {
+            return obs.uuid != null && mPendingObsUuids.contains(obs.uuid);
+        }
+
         void addObs(Column column, Obs obs) {
+            if (isPending(obs)) column.pendingConceptUuids.add(obs.conceptUuid);
             if (!column.pointSetByConceptUuid.containsKey(obs.conceptUuid)) {
                 column.pointSetByConceptUuid.put(obs.conceptUuid, new TreeSet<>());
             }

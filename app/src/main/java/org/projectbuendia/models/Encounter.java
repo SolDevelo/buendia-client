@@ -27,6 +27,7 @@ import org.projectbuendia.client.utils.Utils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import javax.annotation.Nullable;
 import javax.annotation.concurrent.Immutable;
@@ -78,6 +79,7 @@ public class Encounter extends Model {
     /** Serializes this into a {@link JSONObject}. */
     public JSONObject toJson() throws JSONException {
         JSONObject json = new JSONObject();
+        if (Utils.hasChars(uuid)) json.put("uuid", uuid);  // a client uuid makes a resend idempotent
         json.put("patient_uuid", patientUuid);
         json.put("time", Utils.formatUtc8601(time));
         if (observations.length > 0) {
@@ -105,7 +107,7 @@ public class Encounter extends Model {
             cv.put(Observations.PROVIDER_UUID, providerUuid);
             cv.put(Observations.CONCEPT_UUID, obs.conceptUuid);
             cv.put(Observations.TYPE, obs.type.name());
-            cv.put(Observations.MILLIS, time.getMillis());
+            cv.put(Observations.MILLIS, (obs.time != null ? obs.time : time).getMillis());
             cv.put(Observations.ORDER_UUID, obs.orderUuid);
             cv.put(Observations.VALUE, obs.value);
             cvs[i++] = cv;
@@ -143,6 +145,23 @@ public class Encounter extends Model {
                 time, observations.toArray(new Obs[observations.size()]));
         }
         return null; // PATIENT_UUID should never be null, so this should never happen
+    }
+
+    /**
+     * Returns this encounter with a client-generated uuid on the encounter and on every
+     * observation that has none, so that sending it again stores it only once.
+     */
+    public Encounter withClientUuids() {
+        String encounterUuid = Utils.hasChars(uuid) ? uuid : UUID.randomUUID().toString();
+        Obs[] withUuids = new Obs[observations.length];
+        for (int i = 0; i < observations.length; i++) {
+            Obs o = observations[i];
+            withUuids[i] = new Obs(
+                Utils.hasChars(o.uuid) ? o.uuid : UUID.randomUUID().toString(), encounterUuid,
+                o.patientUuid, o.providerUuid, o.conceptUuid, o.type, o.time, o.orderUuid,
+                o.value, o.valueName);
+        }
+        return new Encounter(encounterUuid, patientUuid, providerUuid, time, withUuids);
     }
 
     /** For developer use only, to help fabricate a response from a nonexistent server. */

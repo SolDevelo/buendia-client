@@ -15,6 +15,8 @@ import android.support.annotation.Nullable;
 
 import com.android.volley.Response;
 
+import org.json.JSONObject;
+
 import org.projectbuendia.client.json.JsonEncounter;
 import org.projectbuendia.client.json.JsonForm;
 import org.projectbuendia.client.json.JsonLocation;
@@ -61,6 +63,12 @@ public interface Server {
     /** Creates a new encounter. */
     void addEncounter(
         Encounter encounter,
+        Response.Listener<JsonEncounter> successListener,
+        Response.ErrorListener errorListener);
+
+    /** Creates a new encounter from its serialized form (an outbox payload). */
+    void addEncounter(
+        JSONObject json,
         Response.Listener<JsonEncounter> successListener,
         Response.ErrorListener errorListener);
 
