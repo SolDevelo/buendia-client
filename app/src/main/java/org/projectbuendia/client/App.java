@@ -18,10 +18,9 @@ import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.preference.PreferenceManager;
-import android.support.multidex.MultiDex;
+import androidx.multidex.MultiDex;
 
 import com.android.volley.VolleyLog;
-import com.facebook.stetho.Stetho;
 import com.joanzapata.iconify.Iconify;
 import com.joanzapata.iconify.fonts.FontAwesomeModule;
 
@@ -209,9 +208,9 @@ public class App extends Application {
         // Enable FontAwesome Icons
         Iconify.with(new FontAwesomeModule());
 
-        // Enable Stetho, which lets you inspect the app's database, UI, and network activity
-        // just by opening chrome://inspect in Chrome on a computer connected to the tablet.
-        Stetho.initializeWithDefaults(this);
+        // In debug builds, enable Stetho, which lets you inspect the app's database, UI, and network
+        // activity just by opening chrome://inspect in Chrome on a computer connected to the tablet.
+        DevTools.init(this);
 
         mObjectGraph = ObjectGraph.create(Modules.list(this));
         mObjectGraph.inject(this);

@@ -11,7 +11,7 @@
 
 package org.projectbuendia.client.utils.date;
 
-import android.support.test.runner.AndroidJUnit4;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import org.joda.time.DateTime;
 import org.joda.time.LocalDate;

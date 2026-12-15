@@ -1,5 +1,4 @@
 <manifest
-    package="org.odk.collect.android"
     xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- used for a unique identifier for forms for JavaRosa -->

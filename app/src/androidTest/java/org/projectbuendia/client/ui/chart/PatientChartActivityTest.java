@@ -11,11 +11,11 @@
 
 package org.projectbuendia.client.ui.chart;
 
-import android.support.test.annotation.UiThreadTest;
-import android.support.test.espresso.Espresso;
-import android.support.test.espresso.IdlingResource;
-import android.support.test.espresso.ViewInteraction;
-import android.support.test.espresso.web.webdriver.Locator;
+import androidx.test.annotation.UiThreadTest;
+import androidx.test.espresso.Espresso;
+import androidx.test.espresso.IdlingResource;
+import androidx.test.espresso.ViewInteraction;
+import androidx.test.espresso.web.webdriver.Locator;
 import android.view.View;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -39,11 +39,11 @@ import java.util.UUID;
 
 import androidx.test.filters.MediumTest;
 
-import static android.support.test.espresso.matcher.ViewMatchers.isJavascriptEnabled;
-import static android.support.test.espresso.web.assertion.WebViewAssertions.webMatches;
-import static android.support.test.espresso.web.sugar.Web.onWebView;
-import static android.support.test.espresso.web.webdriver.DriverAtoms.findElement;
-import static android.support.test.espresso.web.webdriver.DriverAtoms.getText;
+import static androidx.test.espresso.matcher.ViewMatchers.isJavascriptEnabled;
+import static androidx.test.espresso.web.assertion.WebViewAssertions.webMatches;
+import static androidx.test.espresso.web.sugar.Web.onWebView;
+import static androidx.test.espresso.web.webdriver.DriverAtoms.findElement;
+import static androidx.test.espresso.web.webdriver.DriverAtoms.getText;
 import static org.hamcrest.Matchers.containsString;
 
 /** Functional tests for {@link PatientChartActivity}. */

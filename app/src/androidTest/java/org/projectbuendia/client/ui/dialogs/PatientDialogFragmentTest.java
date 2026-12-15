@@ -11,9 +11,9 @@
 
 package org.projectbuendia.client.ui.dialogs;
 
-import android.support.annotation.IdRes;
-import android.support.test.annotation.UiThreadTest;
-import android.support.test.runner.AndroidJUnit4;
+import androidx.annotation.IdRes;
+import androidx.test.annotation.UiThreadTest;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;

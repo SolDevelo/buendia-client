@@ -663,7 +663,6 @@ public class FormsProvider extends ContentProvider {
 								.getAsString(FormsColumns.FORM_FILE_PATH);
 						String oldFile = update.getString(update
 								.getColumnIndex(FormsColumns.FORM_FILE_PATH));
-                        assert formFile != null;
 						if (formFile.equalsIgnoreCase(oldFile)) {
 							// Files are the same, so we may have just copied
 							// over something we had

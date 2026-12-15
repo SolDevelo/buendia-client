@@ -74,7 +74,6 @@ public class LocationsSyncWorker implements SyncWorker {
         // Iterate through the locations currently in the local database.
         Uri uri = Locations.URI;
         Cursor c = contentResolver.query(uri, projection, null, null, null);
-        assert c != null;
         LOG.i("Examining locations: %d local, %d from server", c.getCount(), locations.size());
 
         while (c.moveToNext()) {

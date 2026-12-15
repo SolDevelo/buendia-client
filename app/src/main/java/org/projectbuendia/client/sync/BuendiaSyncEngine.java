@@ -21,9 +21,9 @@ import android.content.SyncResult;
 import android.database.Cursor;
 import android.os.Bundle;
 import android.os.RemoteException;
-import android.support.annotation.NonNull;
-import android.support.annotation.Nullable;
-import android.support.annotation.StringRes;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 
 import com.google.common.base.Joiner;
 import com.google.common.collect.Sets;
@@ -257,9 +257,6 @@ public class BuendiaSyncEngine implements SyncEngine {
                 Bookmarks.URI.buildUpon().appendPath(table.name).build(),
                 new String[] {Bookmarks.BOOKMARK}, null, null, null)
         ) {
-            // Make the linter happy, there's no way that the cursor can be null without throwing
-            // an exception.
-            assert c != null;
             if (c.moveToNext()) {
                 // Whether c.getString is null or not is implementation-defined, so we explicitly
                 // check for nullness.

@@ -105,8 +105,13 @@ public class Collect {
 
     private static Collect singleton = null;
 
+    /**
+     * Returns null until the application has created the singleton: content providers start
+     * before Application.onCreate(), and their getDbHelper() treats the resulting exception as
+     * "not ready yet". (No assert here: D8 keeps asserts in debug builds, and an AssertionError
+     * would escape that RuntimeException catch and crash the app at start.)
+     */
     public static Collect getInstance() {
-        assert singleton != null;
         return singleton;
     }
 

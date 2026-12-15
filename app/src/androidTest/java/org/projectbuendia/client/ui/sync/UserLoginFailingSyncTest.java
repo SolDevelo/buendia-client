@@ -11,7 +11,7 @@
 
 package org.projectbuendia.client.ui.sync;
 
-import android.support.test.annotation.UiThreadTest;
+import androidx.test.annotation.UiThreadTest;
 
 import org.junit.After;
 import org.junit.Test;

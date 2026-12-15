@@ -11,13 +11,13 @@
 
 package org.projectbuendia.client.ui.lists;
 
-import android.support.test.annotation.UiThreadTest;
+import androidx.test.annotation.UiThreadTest;
 
 import org.junit.Test;
 import org.projectbuendia.client.R;
 import org.projectbuendia.client.ui.FunctionalTestCase;
 
-import static android.support.test.espresso.Espresso.pressBack;
+import static androidx.test.espresso.Espresso.pressBack;
 
 /** Tests for {@link LocationListActivity}. */
 public class LocationListActivityTest extends FunctionalTestCase {

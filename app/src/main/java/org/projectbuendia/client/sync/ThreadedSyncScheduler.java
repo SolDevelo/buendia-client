@@ -5,7 +5,7 @@ import android.content.SyncResult;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.support.annotation.NonNull;
+import androidx.annotation.NonNull;
 
 import org.projectbuendia.client.App;
 import org.projectbuendia.client.providers.Contracts;

@@ -1,8 +1,8 @@
 package org.projectbuendia.client.acceptance;
 
-import android.support.test.espresso.NoMatchingViewException;
-import android.support.test.espresso.ViewAssertion;
-import android.support.test.espresso.matcher.ViewMatchers;
+import androidx.test.espresso.NoMatchingViewException;
+import androidx.test.espresso.ViewAssertion;
+import androidx.test.espresso.matcher.ViewMatchers;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ListAdapter;

@@ -11,7 +11,7 @@
 
 package org.projectbuendia.client.events;
 
-import android.support.annotation.Nullable;
+import androidx.annotation.Nullable;
 
 /** An event bus event indicating that submitting an Xform failed. */
 public class SubmitXformFailedEvent {

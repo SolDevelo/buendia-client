@@ -28,11 +28,9 @@ Follow the instructions below to get your system set up to do Buendia client dev
 
 ### Prerequisites
 
-##### JDK 7 or higher
-  * If `java -version` reports a version lower than 1.7, install JDK 7:
-      * Linux: `sudo apt-get install openjdk-7-jdk`
-      * Mac OS: Download from [Oracle](http://www.oracle.com/technetwork/java/javase/downloads/jdk7-downloads-1880260.html)
-  * *Note*: JDK 8 works fine for client development, but to run the [OpenMRS server](//github.com/projectbuendia/buendia) you have to use JDK 7, not 8.
+##### JDK 17
+  * The build uses Gradle 8 and the Android Gradle Plugin 8, which need JDK 17
+    (`java -version` must report 17). Linux: `sudo apt-get install openjdk-17-jdk`.
 
 ##### Android Studio
   * Visit https://developer.android.com/sdk/installing/studio.html and follow the steps to install Android Studio.
@@ -72,7 +70,7 @@ Follow the instructions below to get your system set up to do Buendia client dev
 
 4.  Wait a few minutes while Android Studio builds the project for the first time.
 
-    * During the first build, it's normal to get errors about missing parts of the SDK (e.g. "Error: failed to find target android-21", "Error: failed to find Build Tools revision 19.1.0").  In each case, just click the suggested resolution to install the necessary SDK component (e.g. "Install missing platform(s) and sync project", "Install Build Tools 19.1.0 and sync project") until the build finishes without errors.
+    * During the first build, Android Studio may report missing parts of the SDK (e.g. "failed to find target android-35").  In each case, click the suggested resolution to install the component until the build finishes without errors.
 
 You are now ready to develop the Buendia client in Android Studio.
 
@@ -214,35 +212,35 @@ If you're using Android Studio, you don't need to worry about installing SDK pac
 
 The set of Android SDK packages needed to build the client is:
 
-  * Android SDK Platform 5.0.1 (API level 21)
-  * Android SDK Build-tools, revision 19.1
-  * Android Support Library, revision 23
-  * Android Support Repository, revision 17
+  * Android SDK Platform 35 (`platforms;android-35`)
+  * Android SDK Build-tools 35.0.0
+  * Android SDK Platform-tools
 
-The graphical Android SDK Manager at `$ANDROID_HOME/tools/android` will let you select and install these packages interactively; or you can install them all with the command:
+Libraries come from Google's Maven repository and Maven Central. Install the packages with the SDK's command-line tools:
 
-    $ANDROID_HOME/tools/android update sdk --no-ui --all --filter android-21,build-tools-19.1.0,extra-android-support,extras-android-m2repository,platform-tools
+    sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
 `ANDROID_HOME` is usually `/opt/android-sdk-linux` on a Linux machine and `~/Library/Android/sdk` on a Mac.
 
-To build the client from the command line, go to the root of your `client` repo and run `./gradlew clean assembleDebug`.  The resulting apk will be at `app/build/outputs/apk/app-debug.apk`.
+To build the client from the command line, go to the root of your `client` repo and run `./gradlew clean assembleDebug`.  The resulting apk will be in `app/build/outputs/apk/debug/`.
 
-### Setting up command-line tools on Debian stretch
+### Setting up command-line tools on Debian or Ubuntu
 
 ```
-sudo apt-get install openjdk-8-jdk unzip git
+sudo apt-get install openjdk-17-jdk unzip git
 
 mkdir -p ~/.android && touch ~/.android/repositories.cfg
 
 mkdir android && cd android
-wget https://dl.google.com/android/repository/sdk-tools-linux-4333796.zip
-unzip sdk-tools-linux-4333796.zip 
+# Command-line tools: https://developer.android.com/studio#command-line-tools-only
+unzip commandlinetools-linux-*_latest.zip   # unpacks to cmdline-tools/
+mv cmdline-tools latest && mkdir cmdline-tools && mv latest cmdline-tools/
 
-export PATH=$HOME/android/tools:$HOME/android/tools/bin:$PATH
 export ANDROID_HOME=$HOME/android
+export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
 
 yes | sdkmanager --licenses
-sdkmanager "platforms;android-21" "build-tools;19.1.0" "extras;android;m2repository" "platform-tools"
+sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
 cd ../client/
 git submodule update --init client-libs

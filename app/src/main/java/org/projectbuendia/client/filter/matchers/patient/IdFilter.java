@@ -11,7 +11,7 @@
 
 package org.projectbuendia.client.filter.matchers.patient;
 
-import android.support.annotation.Nullable;
+import androidx.annotation.Nullable;
 
 import org.projectbuendia.client.filter.matchers.MatchingFilter;
 import org.projectbuendia.models.Patient;

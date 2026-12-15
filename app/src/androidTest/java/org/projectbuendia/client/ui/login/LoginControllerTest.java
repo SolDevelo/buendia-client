@@ -11,8 +11,8 @@
 
 package org.projectbuendia.client.ui.login;
 
-import android.support.test.annotation.UiThreadTest;
-import android.support.test.runner.AndroidJUnit4;
+import androidx.test.annotation.UiThreadTest;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;

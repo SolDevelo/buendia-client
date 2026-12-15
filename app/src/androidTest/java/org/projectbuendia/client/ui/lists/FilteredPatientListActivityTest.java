@@ -11,7 +11,7 @@
 
 package org.projectbuendia.client.ui.lists;
 
-import android.support.test.annotation.UiThreadTest;
+import androidx.test.annotation.UiThreadTest;
 
 import org.junit.Before;
 import org.junit.Ignore;
@@ -20,7 +20,7 @@ import org.projectbuendia.client.R;
 import org.projectbuendia.models.Patient;
 import org.projectbuendia.client.ui.FunctionalTestCase;
 
-import static android.support.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.hamcrest.Matchers.is;
 
 /** Tests for {@link FilteredPatientListActivity}. */

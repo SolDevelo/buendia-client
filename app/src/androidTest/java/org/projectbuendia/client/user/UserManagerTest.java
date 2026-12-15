@@ -11,7 +11,7 @@
 
 package org.projectbuendia.client.user;
 
-import android.support.test.runner.AndroidJUnit4;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.google.common.collect.ImmutableSet;
 
@@ -28,7 +28,7 @@ import org.projectbuendia.client.ui.FakeEventBus;
 
 import androidx.test.filters.SmallTest;
 
-import static android.support.test.InstrumentationRegistry.getInstrumentation;
+import static androidx.test.InstrumentationRegistry.getInstrumentation;
 import static junit.framework.TestCase.assertTrue;
 import static org.junit.Assert.assertNull;
 import static org.mockito.Mockito.when;

@@ -11,7 +11,7 @@
 
 package org.projectbuendia.client.utils;
 
-import android.support.v4.util.LruCache;
+import androidx.collection.LruCache;
 
 import java.util.Arrays;
 import java.util.Random;

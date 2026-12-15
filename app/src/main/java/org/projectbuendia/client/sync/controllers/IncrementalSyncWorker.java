@@ -18,7 +18,7 @@ import android.content.ContentProviderOperation;
 import android.content.ContentResolver;
 import android.content.SyncResult;
 import android.net.Uri;
-import android.support.annotation.Nullable;
+import androidx.annotation.Nullable;
 
 import com.android.volley.DefaultRetryPolicy;
 import com.android.volley.Response;

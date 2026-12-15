@@ -14,7 +14,7 @@ package org.projectbuendia.client.ui.chart;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Point;
-import android.support.annotation.VisibleForTesting;
+import androidx.annotation.VisibleForTesting;
 import android.webkit.JavascriptInterface;
 
 import org.joda.time.DateTime;

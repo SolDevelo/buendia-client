@@ -1,7 +1,7 @@
 package org.projectbuendia.client.acceptance;
 
-import android.support.test.espresso.NoMatchingViewException;
-import android.support.test.espresso.ViewAssertion;
+import androidx.test.espresso.NoMatchingViewException;
+import androidx.test.espresso.ViewAssertion;
 import android.view.View;
 
 public class FoundAssertion implements ViewAssertion {

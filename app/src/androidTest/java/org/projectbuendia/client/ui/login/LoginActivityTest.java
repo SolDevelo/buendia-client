@@ -11,7 +11,7 @@
 
 package org.projectbuendia.client.ui.login;
 
-import android.support.test.annotation.UiThreadTest;
+import androidx.test.annotation.UiThreadTest;
 
 import org.junit.Test;
 import org.mockito.Mock;

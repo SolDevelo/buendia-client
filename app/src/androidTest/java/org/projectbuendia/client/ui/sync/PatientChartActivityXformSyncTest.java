@@ -11,7 +11,7 @@
 
 package org.projectbuendia.client.ui.sync;
 
-import android.support.test.annotation.UiThreadTest;
+import androidx.test.annotation.UiThreadTest;
 
 import com.google.common.base.Optional;
 
@@ -24,7 +24,7 @@ import org.projectbuendia.models.Sex;
 
 import java.util.UUID;
 
-import static android.support.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.hamcrest.Matchers.is;
 
 /** Tests the loading of the encounter xform from the patient chart activity. */

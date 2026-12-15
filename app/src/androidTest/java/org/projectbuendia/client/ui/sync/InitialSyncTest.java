@@ -11,7 +11,7 @@
 
 package org.projectbuendia.client.ui.sync;
 
-import android.support.test.espresso.Espresso;
+import androidx.test.espresso.Espresso;
 
 import androidx.test.annotation.UiThreadTest;
 

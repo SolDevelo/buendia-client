@@ -11,7 +11,7 @@
 
 package org.projectbuendia.client.net;
 
-import android.support.annotation.Nullable;
+import androidx.annotation.Nullable;
 
 import com.android.volley.Response;
 

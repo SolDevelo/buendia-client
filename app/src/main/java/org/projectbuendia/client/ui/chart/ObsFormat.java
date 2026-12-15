@@ -16,8 +16,10 @@ import java.text.FieldPosition;
 import java.text.Format;
 import java.text.ParsePosition;
 import java.util.AbstractMap;
+import java.util.AbstractSet;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -160,8 +162,33 @@ public class ObsFormat extends Format {
     class FormatFactoryMap extends AbstractMap<String, FormatFactory> implements FormatFactory {
         public FormatFactoryMap() { }
 
+        /**
+         * commons-text 1.10+ copies the registry into a HashMap, so the entries must be
+         * listable: one per known format name, each mapped to this factory, as get() answers.
+         * hashCode() is by identity, as AbstractMap's would recurse through these entries.
+         */
         @Override public @Nonnull Set<Map.Entry<String, FormatFactory>> entrySet() {
-            throw new UnsupportedOperationException();
+            final List<Map.Entry<String, FormatFactory>> entries = new ArrayList<>();
+            for (String name : FORMAT_CLASSES.keySet()) {
+                entries.add(new SimpleImmutableEntry<>(name, this));
+            }
+            return new AbstractSet<Map.Entry<String, FormatFactory>>() {
+                @Override public @Nonnull Iterator<Map.Entry<String, FormatFactory>> iterator() {
+                    return entries.iterator();
+                }
+
+                @Override public int size() {
+                    return entries.size();
+                }
+            };
+        }
+
+        @Override public boolean equals(Object other) {
+            return this == other;
+        }
+
+        @Override public int hashCode() {
+            return System.identityHashCode(this);
         }
 
         /**

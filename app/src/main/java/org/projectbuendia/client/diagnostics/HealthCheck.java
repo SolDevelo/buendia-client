@@ -13,7 +13,7 @@ package org.projectbuendia.client.diagnostics;
 
 import android.app.Application;
 import android.content.BroadcastReceiver;
-import android.support.annotation.Nullable;
+import androidx.annotation.Nullable;
 
 import org.projectbuendia.client.utils.Logger;
 

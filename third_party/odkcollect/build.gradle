@@ -1,15 +1,13 @@
-buildscript {
-    repositories {
-        jcenter()
-    }
-}
-
 apply plugin: 'com.android.library'
 
 android {
-    compileSdkVersion 28
+    namespace 'org.odk.collect.android'
+    buildFeatures {
+        buildConfig true
+    }
+    compileSdk 35
     defaultConfig {
-        minSdkVersion 19
+        minSdkVersion 23
         targetSdkVersion 22
         versionCode 1
         versionName "1.0"
@@ -22,7 +20,7 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
-    lintOptions {
+    lint {
         abortOnError false
     }
     productFlavors {
@@ -30,11 +28,12 @@ android {
 }
 
 dependencies {
-    implementation 'com.android.support:appcompat-v7:21.0.0'
-    implementation 'com.android.support:support-v4:21.0.0'
-    implementation 'com.google.code.gson:gson:2.3'
+    implementation 'androidx.appcompat:appcompat:1.7.1'
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.annotation:annotation:1.9.1'
+    implementation 'com.google.code.gson:gson:2.15.0'
     implementation 'commons-io:commons-io:2.4'
-    implementation 'joda-time:joda-time:2.3'
+    implementation 'joda-time:joda-time:2.15.2'
     api 'net.sf.kxml:kxml2:2.3.0'
     implementation 'net.sf.opencsv:opencsv:2.3'
     implementation 'org.apache.httpcomponents:httpmime:4.2.5'

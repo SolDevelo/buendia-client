@@ -11,7 +11,7 @@
 
 package org.projectbuendia.client.ui;
 
-import android.support.test.espresso.NoMatchingViewException;
+import androidx.test.espresso.NoMatchingViewException;
 import android.view.View;
 
 import org.junit.Assert;
@@ -20,8 +20,8 @@ import org.projectbuendia.client.R;
 
 import androidx.test.annotation.UiThreadTest;
 
-import static android.support.test.InstrumentationRegistry.getInstrumentation;
-import static android.support.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.InstrumentationRegistry.getInstrumentation;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static org.mockito.Mockito.mock;
 

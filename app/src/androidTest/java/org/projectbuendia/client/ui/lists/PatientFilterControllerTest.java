@@ -11,7 +11,7 @@
 
 package org.projectbuendia.client.ui.lists;
 
-import android.support.test.annotation.UiThreadTest;
+import androidx.test.annotation.UiThreadTest;
 
 import org.junit.Before;
 import org.junit.Test;

@@ -11,13 +11,13 @@
 
 package org.projectbuendia.client.ui.sync;
 
-import android.support.test.annotation.UiThreadTest;
+import androidx.test.annotation.UiThreadTest;
 
 import org.junit.Ignore;
 import org.junit.Test;
 import org.projectbuendia.client.R;
 
-import static android.support.test.espresso.Espresso.pressBack;
+import static androidx.test.espresso.Espresso.pressBack;
 
 /** Test cases for handling when the initial sync fails on the location selection screen. */
 public class LocationSelectionFailingSyncTest extends SyncTestCase {

@@ -11,7 +11,7 @@
 
 package org.projectbuendia.models;
 
-import android.support.annotation.Nullable;
+import androidx.annotation.Nullable;
 
 import org.projectbuendia.client.utils.Intl;
 import org.projectbuendia.client.utils.Logger;

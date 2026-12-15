@@ -9,15 +9,6 @@
 // OR CONDITIONS OF ANY KIND, either express or implied.  See the License for
 // specific language governing permissions and limitations under the License.
 
-buildscript {
-    repositories {
-        jcenter()
-    }
-    dependencies {
-        classpath 'com.stanfy.spoon:spoon-gradle-plugin:0.14.1'
-    }
-}
-
 // grgit 3.1.1 was JCenter-exclusive and is now unreachable. We only used it
 // to derive a versionString from the git HEAD; just hard-code a placeholder
 // instead. Real release builds override versionString via -PversionNumber.
@@ -33,15 +24,18 @@ def contentAuthority = appId + '.provider'
 def debugContentAuthority = debugAppId + '.provider'
 
 android {
-    dexOptions {
-        preDexLibraries = false
-        javaMaxHeapSize = '4g'
-    }
+    namespace 'org.projectbuendia.client'
     useLibrary 'org.apache.http.legacy'
-    defaultConfig {
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-    }
 }
+// Libraries are on maintained versions with no change of technology (OML-51). Kept on purpose,
+// because each still builds and runs and its successor would be a different technology:
+//   Dagger 1 (Dagger 2 is a rewrite), ButterKnife 5 (needs android.nonFinalResIds=false;
+//   ViewBinding replaces it), EventBus 2.4 (3.x changes subscriber annotations), Iconify 2.2.2
+//   (last release; built on support-v4, so android.enableJetifier=true stays for it alone),
+//   javarosa (ODK form engine, plain Java), the Holo theme, and AsyncTask (deprecated, still works).
+//   Stetho is in debug builds only (see DevTools in src/debug and src/release).
+//   gradle.properties keeps AGP 3's resource behaviour: android.nonFinalResIds=false (ButterKnife
+//   needs constant R.id) and android.nonTransitiveRClass=false (R names library resources).
 dependencies {
     // Build plugins
     annotationProcessor 'com.squareup.dagger:dagger-compiler:1.2.2' // Dependency injection
@@ -54,36 +48,38 @@ dependencies {
     implementation project(':third_party:odkcollect')
 
     // External dependencies
-    implementation 'com.android.support:appcompat-v7:22.2.0'
-    implementation 'com.android.support:support-annotations:22.2.0'
-    implementation 'com.google.code.gson:gson:2.3' // JSON parser
-    implementation 'com.google.guava:guava:18.0' // Google common libraries
+    implementation 'androidx.appcompat:appcompat:1.7.1'
+    implementation 'androidx.annotation:annotation:1.9.1'
+    implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
+    implementation 'androidx.multidex:multidex:2.0.1'
+    implementation 'com.google.code.gson:gson:2.15.0' // JSON parser
+    implementation 'com.google.guava:guava:33.8.0-android' // Google common libraries
+    implementation 'com.google.code.findbugs:jsr305:3.0.2' // @Nonnull/@Nullable/@Immutable (Guava 18 used to bring it)
     annotationProcessor 'com.jakewharton:butterknife:5.1.2' // View injection
     implementation 'com.jakewharton:butterknife:5.1.2' // View injection
-    implementation 'com.mcxiaoke.volley:library:1.0.6' // HTTP framework
+    implementation 'com.android.volley:volley:1.2.1' // HTTP framework
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0' // HTTP client under Volley (OkHttpStack)
     implementation 'com.joanzapata.iconify:android-iconify-fontawesome:2.2.2' // Font-based icons
     implementation 'com.squareup.dagger:dagger:1.2.2' // Dependency injection
     implementation 'de.greenrobot:eventbus:2.4.0' // The event bus
-    implementation 'joda-time:joda-time:2.5' // Better dates and times
-    implementation 'com.facebook.stetho:stetho:1.5.0' // Chrome debugging bridge
-    implementation 'com.facebook.stetho:stetho-okhttp:1.5.0' // Network debugging
+    implementation 'joda-time:joda-time:2.15.2' // Better dates and times
+    debugImplementation 'com.facebook.stetho:stetho:1.6.0' // Chrome debugging bridge (debug builds only, DevTools)
+    debugImplementation 'com.facebook.stetho:stetho-okhttp3:1.6.0' // Network debugging (debug builds only)
     implementation 'io.pebbletemplates:pebble:2.6.2' // HTML templating
-    implementation 'org.slf4j:slf4j-simple:1.7.12' // HTML templating dependency
-    implementation 'org.apache.commons:commons-text:1.6' // ExtendedMessageFormat
-    implementation 'com.google.android:flexbox:1.0.0' // Flexbox layout
+    implementation 'org.slf4j:slf4j-simple:1.7.36' // HTML templating dependency
+    implementation 'org.apache.commons:commons-text:1.15.0' // ExtendedMessageFormat
+    implementation 'com.google.android.flexbox:flexbox:3.0.0' // Flexbox layout
 
     // Testing
     testImplementation 'junit:junit:4.12' // JVM unit tests (app/src/test), no device needed
-    androidTestImplementation 'com.android.support.test:runner:0.3'
     // Espresso
-    androidTestImplementation 'com.android.support.test.espresso:espresso-core:2.2'
-    androidTestImplementation 'com.android.support.test.espresso:espresso-web:2.2'
+    androidTestImplementation 'androidx.test.espresso:espresso-web:3.1.0'
+    androidTestImplementation 'androidx.test.ext:junit:1.1.0'
     // Screenshots, multiple android devices on same computer support
-    androidTestImplementation 'com.squareup.spoon:spoon-client:1.1.1'
     // Mockito
-    androidTestImplementation 'com.linkedin.dexmaker:dexmaker-mockito:2.21.0'
-    androidTestImplementation 'com.linkedin.dexmaker:dexmaker:2.21.0'
-    androidTestImplementation 'org.mockito:mockito-core:2.21.0'
+    androidTestImplementation 'com.linkedin.dexmaker:dexmaker-mockito:2.28.4'
+    androidTestImplementation 'com.linkedin.dexmaker:dexmaker:2.28.4'
+    androidTestImplementation 'org.mockito:mockito-core:2.28.2'
     androidTestImplementation 'androidx.test:runner:1.1.0'
     androidTestImplementation 'androidx.test:rules:1.1.0'
     // Optional -- Hamcrest library
@@ -95,21 +91,10 @@ dependencies {
     androidTestAnnotationProcessor 'com.jakewharton:butterknife:5.1.2' // View injection
 }
 
-apply plugin: 'spoon'
-
-spoon {
-    if (project.hasProperty('spoonClassName')) {
-        className = project.spoonClassName
-    }
-}
-
-// Consider spoon to always be "out-of-date" so that spoon tests will run (when
-// requested) even when no changes have been made to the build.
-tasks['spoon'].outputs.upToDateWhen { false }
-
 // Development builds get the lowest possible version code, so that any release
 // build will be considered an upgrade over any development build.
-def versionInteger = 0
+// (AGP 8 rejects 0.)
+def versionInteger = 1
 
 // Development builds get a version name that identifies the commit.
 // (Originally derived from Grgit; replaced with a placeholder since
@@ -125,7 +110,7 @@ if (project.hasProperty('versionNumber')) {
     // The version number is converted to an integer for the version code,
     // e.g. 2.34.5 becomes 2340005.
     def versionParts = project.versionNumber.split('\\.').toList()
-    assert versionParts.size >= 1 && versionParts.size() <= 3
+    assert versionParts.size() >= 1 && versionParts.size() <= 3
     versionParts.addAll(['0', '0'])  // missing parts default to 0
     def versionMajor = versionParts[0].toInteger()
     def versionMinor = versionParts[1].toInteger()
@@ -226,7 +211,7 @@ logger.info("Default package server root URL: ${packageServerRootUrl}")
 logger.info("Database encryption password: ${encryptionPassword}")
 
 android {
-    compileSdkVersion 28
+    compileSdk 35
 
     sourceSets.main {
         jniLibs.srcDir 'libs'
@@ -239,7 +224,7 @@ android {
 
     defaultConfig {
         applicationId appId
-        minSdkVersion 19
+        minSdkVersion 23
         // Bumped from 22 → 24 so Android 14+ (API 34+) will accept the
         // install. 24 is the minimum target; behavior changes from 22 to 24
         // are minor and likely don't affect Buendia. If we go higher (26+)
@@ -254,7 +239,7 @@ android {
 
         // To run tests in Android Studio, you will need to open the run configuration
         // and select AndroidJUnitRunner as the "Specific instrumentation runner".
-        testInstrumentationRunner 'android.support.test.runner.AndroidJUnitRunner'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         testApplicationId appId + '.test'
 
         // Set the default values of preferences.  (Note: The third arg to resValue
@@ -305,17 +290,20 @@ android {
         }
     }
 
-    packagingOptions {
-        exclude 'LICENSE.txt'
-        exclude 'META-INF/DEPENDENCIES'
-        exclude 'META-INF/services/javax.annotation.processing.Processor'
-        exclude 'META-INF/NOTICE'
-        exclude 'META-INF/NOTICE.txt'
-        exclude 'META-INF/LICENSE'
-        exclude 'META-INF/LICENSE.txt'
+    buildFeatures {
+        buildConfig true
+        resValues true
     }
 
-    lintOptions {
+    packaging {
+        resources {
+            excludes += ['LICENSE.txt', 'META-INF/DEPENDENCIES',
+                         'META-INF/services/javax.annotation.processing.Processor',
+                         'META-INF/NOTICE', 'META-INF/NOTICE.txt', 'META-INF/LICENSE', 'META-INF/LICENSE.txt']
+        }
+    }
+
+    lint {
         lintConfig file('lint.xml')
         htmlReport false
     }

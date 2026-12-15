@@ -14,7 +14,7 @@ package org.projectbuendia.client.ui.sync;
 import android.content.Context;
 import android.net.wifi.WifiManager;
 import android.preference.PreferenceManager;
-import android.support.test.espresso.Espresso;
+import androidx.test.espresso.Espresso;
 
 import android.database.sqlite.SQLiteException;
 

@@ -11,7 +11,7 @@
 
 package org.projectbuendia.client.events.actions;
 
-import android.support.annotation.Nullable;
+import androidx.annotation.Nullable;
 
 import org.joda.time.DateTime;
 import org.projectbuendia.models.Order;

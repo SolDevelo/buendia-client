@@ -16,7 +16,7 @@ import android.graphics.PorterDuff;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
-import android.support.annotation.NonNull;
+import androidx.annotation.NonNull;
 import android.text.method.KeyListener;
 import android.view.ActionMode;
 import android.view.Menu;
@@ -214,7 +214,7 @@ public class OrderDialogFragment extends BaseDialogFragment<OrderDialogFragment,
         v.drug.setAdapter(autocompleter);
         v.drug.setThreshold(1);
 
-        addClearButton(v.drug, R.drawable.abc_ic_clear_mtrl_alpha);
+        addClearButton(v.drug, R.drawable.ic_clear_field);
 
         // After the dialog has been laid out and positioned, we can figure out
         // how to position and size the autocompletion dropdown.

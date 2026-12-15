@@ -13,13 +13,13 @@ package org.projectbuendia.client.ui;
 
 import android.app.Activity;
 import android.content.res.Resources;
-import android.support.annotation.Nullable;
-import android.support.test.espresso.Espresso;
-import android.support.test.espresso.IdlingPolicies;
-import android.support.test.espresso.NoActivityResumedException;
-import android.support.test.espresso.core.deps.guava.collect.Iterables;
-import android.support.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
-import android.support.test.runner.lifecycle.Stage;
+import androidx.annotation.Nullable;
+import androidx.test.espresso.Espresso;
+import androidx.test.espresso.IdlingPolicies;
+import androidx.test.espresso.NoActivityResumedException;
+import com.google.common.collect.Iterables;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
 
 import com.squareup.spoon.Spoon;
 
@@ -43,9 +43,9 @@ import java.util.concurrent.TimeUnit;
 
 import de.greenrobot.event.EventBus;
 
-import static android.support.test.InstrumentationRegistry.getInstrumentation;
-import static android.support.test.espresso.Espresso.pressBack;
-import static android.support.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.InstrumentationRegistry.getInstrumentation;
+import static androidx.test.espresso.Espresso.pressBack;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static org.hamcrest.Matchers.is;
 import static org.projectbuendia.client.ui.matchers.AppPatientMatchers.isPatientWithId;
 
