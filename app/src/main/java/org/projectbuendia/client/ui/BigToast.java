@@ -12,8 +12,7 @@
 package org.projectbuendia.client.ui;
 
 import android.content.Context;
-import android.view.View;
-import android.view.ViewGroup;
+import android.view.LayoutInflater;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -27,20 +26,14 @@ public final class BigToast {
     /** Displays a toast with the given message. */
     private static void pop(String message, int length) {
         Context context = App.getContext();
-        Toast toast = Toast.makeText(context, message, length);
         // Our own box and text colours, because the system's toast box is dark on
         // some Android versions and light on others (light from Android 9 on).
-        View layout = toast.getView();
-        layout.setBackgroundResource(R.drawable.toast_bg);
-        TextView view = (TextView) layout.findViewById(android.R.id.message);
-        if (view != null) {
-            view.setTextAppearance(context, R.style.text_large_toast);
-            view.setShadowLayer(0, 0, 0, 0);
-            ViewGroup.LayoutParams params = view.getLayoutParams();
-            if (params instanceof ViewGroup.MarginLayoutParams) {
-                ((ViewGroup.MarginLayoutParams) params).setMargins(0, 0, 0, 0);
-            }
-        }
+        // From targetSdk 30 a text toast has no view to restyle, so the box is ours.
+        TextView view = (TextView) LayoutInflater.from(context).inflate(R.layout.big_toast, null);
+        view.setText(message);
+        Toast toast = new Toast(context);
+        toast.setView(view);
+        toast.setDuration(length);
         toast.show();
     }
 

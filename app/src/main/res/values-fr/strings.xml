@@ -71,6 +71,7 @@
   <string name="action_view_round_archive">Archive de tours</string>
   <string name="snackbar_update_available">Mise à jour de l\'app disponible</string>
   <string name="snackbar_update_downloaded">Mise à jour de l\'app téléchargée</string>
+  <string name="update_allow_installs">Autorisez Buendia à installer des mises à jour, puis appuyez de nouveau sur Installer</string>
   <string name="snackbar_action_download">Télécharger</string>
   <string name="snackbar_action_install">Installer</string>
   <string name="title_edit_patient_location">Modifier l\'emplacement du patient</string>

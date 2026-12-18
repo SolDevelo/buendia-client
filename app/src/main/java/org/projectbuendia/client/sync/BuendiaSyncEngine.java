@@ -208,6 +208,7 @@ public class BuendiaSyncEngine implements SyncEngine {
     private void broadcastSyncStatus(SyncStatus status) {
         context.sendBroadcast(
             new Intent(SyncManager.STATUS_ACTION)
+                .setPackage(context.getPackageName())
                 .putExtra(SyncManager.SYNC_STATUS, status)
                 .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
         );
@@ -216,6 +217,7 @@ public class BuendiaSyncEngine implements SyncEngine {
     private void broadcastSyncProgress(int numerator, int denominator, @StringRes int messageId) {
         context.sendBroadcast(
             new Intent(SyncManager.STATUS_ACTION)
+                .setPackage(context.getPackageName())
                 .putExtra(SyncManager.SYNC_STATUS, SyncStatus.IN_PROGRESS)
                 .putExtra(SyncManager.SYNC_NUMERATOR, numerator)
                 .putExtra(SyncManager.SYNC_DENOMINATOR, denominator)

@@ -12,11 +12,13 @@
 package org.projectbuendia.client.ui;
 
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.net.wifi.WifiManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.provider.Settings;
@@ -368,8 +370,7 @@ public abstract class BaseActivity extends FragmentActivity {
                 case ENABLE_WIFI:
                     snackBar(R.string.troubleshoot_wifi_disabled,
                         R.string.troubleshoot_wifi_disabled_action_enable,
-                        view -> ((WifiManager) getApplicationContext()
-                            .getSystemService(Context.WIFI_SERVICE)).setWifiEnabled(true),
+                        view -> enableWifi(),
                         10, false);
                     break;
                 case CONNECT_WIFI:
@@ -568,6 +569,23 @@ public abstract class BaseActivity extends FragmentActivity {
     public static class DownloadRequestedEvent {
     }
 
+    /**
+     * Turns Wi-Fi on. From Android 10 an app can no longer switch Wi-Fi itself, so it opens
+     * Android's Wi-Fi panel, where the user turns it on.
+     */
+    private void enableWifi() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                startActivity(new Intent(Settings.Panel.ACTION_WIFI));
+            } catch (ActivityNotFoundException e) {
+                startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS));  // no panel on this device
+            }
+        } else {
+            ((WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE))
+                .setWifiEnabled(true);
+        }
+    }
+
     /** The user has requested installation of the last downloaded software update. */
     public static class InstallationRequestedEvent {
     }
@@ -577,6 +595,7 @@ public abstract class BaseActivity extends FragmentActivity {
         public UpdateNotificationUi() {}
 
         @Override public void showUpdateAvailableForDownload(AvailableUpdateInfo updateInfo) {
+            snackBarDismiss(new int[] {R.string.snackbar_update_downloaded});
             snackBar(R.string.snackbar_update_available,
                 R.string.snackbar_action_download,
                 view -> {
@@ -587,6 +606,7 @@ public abstract class BaseActivity extends FragmentActivity {
         }
 
         @Override public void showUpdateReadyToInstall(DownloadedUpdateInfo updateInfo) {
+            snackBarDismiss(new int[] {R.string.snackbar_update_available});
             snackBar(R.string.snackbar_update_downloaded,
                 R.string.snackbar_action_install,
                 view -> {
@@ -597,6 +617,8 @@ public abstract class BaseActivity extends FragmentActivity {
         }
 
         @Override public void hideSoftwareUpdateNotifications() {
+            snackBarDismiss(new int[] {
+                R.string.snackbar_update_available, R.string.snackbar_update_downloaded});
         }
     }
 

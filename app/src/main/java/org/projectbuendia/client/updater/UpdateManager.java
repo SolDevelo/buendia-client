@@ -21,7 +21,12 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
-import android.os.Environment;
+import android.os.Build;
+import android.provider.Settings;
+import android.widget.Toast;
+
+import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 
 import com.android.volley.NoConnectionError;
 import com.android.volley.Response;
@@ -30,6 +35,7 @@ import com.android.volley.VolleyError;
 import org.joda.time.Duration;
 import org.joda.time.Instant;
 import org.projectbuendia.client.AppSettings;
+import org.projectbuendia.client.R;
 import org.projectbuendia.client.events.UpdateAvailableEvent;
 import org.projectbuendia.client.events.UpdateNotAvailableEvent;
 import org.projectbuendia.client.events.UpdateReadyToInstallEvent;
@@ -63,6 +69,10 @@ public class UpdateManager {
      * means the updates are saved as "foo-1.2.apk", "foo-1.3.apk" on disk.
      */
     private static final String MODULE_NAME = "buendia-client";
+    /** Sub-folder of the app's external files folder that holds downloaded updates. */
+    private static final String DOWNLOAD_SUBDIR = "updates";
+    /** Authority suffix of the FileProvider declared in the manifest. */
+    private static final String FILE_PROVIDER_SUFFIX = ".updates";
     private static final IntentFilter sDownloadCompleteIntentFilter =
         new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
 
@@ -87,6 +97,10 @@ public class UpdateManager {
 
     // ID of the currently running download, or -1 if no download is underway.
     private long mDownloadId = -1;
+    // The file and version of the running download, and its completion receiver (null when none).
+    private File mDownloadFile = null;
+    private LexicographicVersion mDownloadVersion = null;
+    private DownloadUpdateReceiver mDownloadReceiver = null;
 
     /**
      * Ensures that a check for available updates has been initiated within the
@@ -148,42 +162,41 @@ public class UpdateManager {
      * @return whether a new download was started; {@code false} if the download failed to start.
      */
     public boolean startDownload(AvailableUpdateInfo availableUpdateInfo) {
-        // TODO(ping): 2019-09-18 - For some reason, this starts the
-        // download but Android never reports completion.
-        // So, for now, send the user to the package server's install page instead.
-        //
-        // That page used to be addressed as http://<server>/client, which was a page the
-        // Edison appliance served on port 80. This deployment has nothing on port 80 at all,
-        // so the banner opened a browser on a URL that could not load and the only way to
-        // update was to know about :9001 already. getPackageServerUrl() is the same address
-        // the QR code on the in-zone card encodes, and the page it opens has the install
-        // button on it.
-        if (2 > 1) {
-            Uri uri = Uri.parse(mSettings.getPackageServerUrl("/"));
-            mApplication.startActivity(new Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            return true;
-        }
-
         synchronized (mDownloadLock) {
+            if (isDownloadInProgress()
+                && availableUpdateInfo.availableVersion.equals(mDownloadVersion)) {
+                return true;  // a second tap on "Download" while this version downloads
+            }
             cancelDownload();
 
-            mApplication.registerReceiver(
-                new DownloadUpdateReceiver(), sDownloadCompleteIntentFilter);
-
             try {
-                String dir = getDownloadDirectory();
+                File dir = getDownloadDirectory();
                 if (dir == null) {
                     LOG.e("no external storage is available, can't start download");
                     return false;
                 }
+                removeOurDownloads();
+                deleteDownloadedApks(dir);
                 String filename = MODULE_NAME + "-"
                     + availableUpdateInfo.availableVersion + ".apk";
+                mDownloadFile = new File(dir, filename);
+                mDownloadVersion = availableUpdateInfo.availableVersion;
+                // The app's own folder: no storage permission, and the only kind of
+                // destination Android 10+ allows besides the public standard folders.
                 DownloadManager.Request request =
                     new DownloadManager.Request(availableUpdateInfo.updateUri)
-                        .setDestinationInExternalPublicDir(dir, filename)
+                        .setDestinationInExternalFilesDir(mApplication, DOWNLOAD_SUBDIR, filename)
                         .setNotificationVisibility(
                             DownloadManager.Request.VISIBILITY_VISIBLE);
                 mDownloadId = mDownloadManager.enqueue(request);
+                // Take the "Download" bar down while this download runs; the next check after it
+                // ends brings back whichever bar applies (the "Install" bar on success).
+                EventBus.getDefault().removeStickyEvent(UpdateAvailableEvent.class);
+                // The Downloads provider (another app) sends ACTION_DOWNLOAD_COMPLETE, so the
+                // receiver must be exported; it ignores every download id but ours.
+                mDownloadReceiver = new DownloadUpdateReceiver();
+                ContextCompat.registerReceiver(mApplication, mDownloadReceiver,
+                    sDownloadCompleteIntentFilter, ContextCompat.RECEIVER_EXPORTED);
                 LOG.i("Starting download: " + availableUpdateInfo.updateUri
                     + " -> " + filename + " in " + dir);
                 return true;
@@ -200,35 +213,86 @@ public class UpdateManager {
         if (isDownloadInProgress()) {
             mDownloadManager.remove(mDownloadId);
             mDownloadId = -1;
+            unregisterDownloadReceiver();
             return true;
         }
         return false;
     }
 
     /**
-     * Returns the relative path to the directory in which updates will be downloaded,
-     * or null if storage is unavailable.
+     * Removes any download of this app that DownloadManager still holds (one started before
+     * the app was restarted keeps running and would write to the same file).
      */
-    private String getDownloadDirectory() {
-        String externalStorageDirectory =
-            Environment.getExternalStorageDirectory().getAbsolutePath();
-        File externalFilesDir = mApplication.getExternalFilesDir(null);
-        if (externalFilesDir == null) {
-            return null;
+    private void removeOurDownloads() {
+        try (Cursor cursor = mDownloadManager.query(new DownloadManager.Query().setFilterByStatus(
+            DownloadManager.STATUS_PENDING | DownloadManager.STATUS_RUNNING
+                | DownloadManager.STATUS_PAUSED))) {
+            while (cursor.moveToNext()) {
+                long id = cursor.getLong(cursor.getColumnIndex(DownloadManager.COLUMN_ID));
+                mDownloadManager.remove(id);
+                LOG.i("Removed an earlier update download %1$d", id);
+            }
         }
-        String downloadDirectory = externalFilesDir.getAbsolutePath();
-        if (downloadDirectory.startsWith(externalStorageDirectory)) {
-            downloadDirectory = downloadDirectory.substring(externalStorageDirectory.length());
+    }
+
+    private void unregisterDownloadReceiver() {
+        if (mDownloadReceiver != null) {
+            mApplication.unregisterReceiver(mDownloadReceiver);
+            mDownloadReceiver = null;
         }
-        return downloadDirectory;
+    }
+
+    /**
+     * True for the update files this class writes. A download in progress writes to the
+     * same name, so callers skip the folder while one runs, and DownloadedUpdateInfo
+     * rejects a cut-off file as not a valid APK.
+     */
+    private static boolean isUpdateApk(File file) {
+        String name = file.getName();
+        return file.isFile() && name.startsWith(MODULE_NAME + "-") && name.endsWith(".apk");
+    }
+
+    /**
+     * Returns the directory in which updates are downloaded (the app's own external files
+     * folder, shared with the installer through the FileProvider in the manifest), or null
+     * if storage is unavailable.
+     */
+    private File getDownloadDirectory() {
+        return mApplication.getExternalFilesDir(DOWNLOAD_SUBDIR);
+    }
+
+    /** Deletes earlier downloads, so the folder holds at most the update being fetched. */
+    private void deleteDownloadedApks(File dir) {
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        for (File file : files) {
+            if (isUpdateApk(file) && !file.delete()) {
+                LOG.w("Could not delete an old update: %1$s", file);
+            }
+        }
     }
 
     /** Installs the last downloaded update. */
     public void installUpdate(DownloadedUpdateInfo updateInfo) {
-        Uri apkUri = Uri.parse(updateInfo.path);
+        // Android 8+ installs an app's update only once the user allows this app as a source.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            && !mPackageManager.canRequestPackageInstalls()) {
+            LOG.i("Asking the user to allow installs from this app");
+            // A plain text toast: Android keeps showing it over Settings, where our own
+            // BigToast view would be dropped as soon as this app leaves the foreground.
+            Toast.makeText(mApplication, R.string.update_allow_installs, Toast.LENGTH_LONG).show();
+            mApplication.startActivity(
+                new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + mApplication.getPackageName()))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return;
+        }
+        File apk = new File(Uri.parse(updateInfo.path).getPath());
+        Uri apkUri = FileProvider.getUriForFile(
+            mApplication, mApplication.getPackageName() + FILE_PROVIDER_SUFFIX, apk);
         Intent installIntent = new Intent(Intent.ACTION_VIEW)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            .setDataAndType(apkUri, "application/vnd.android.package-archive");
+            .setDataAndType(apkUri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
         mApplication.startActivity(installIntent);
     }
 
@@ -267,13 +331,11 @@ public class UpdateManager {
     }
 
     private DownloadedUpdateInfo getLastDownloadedUpdateInfo() {
-        String dir = getDownloadDirectory();
-        if (dir == null) {
+        File downloadDirectoryFile = getDownloadDirectory();
+        if (downloadDirectoryFile == null) {
             LOG.e("no external storage is available, no download directory for updates");
             return DownloadedUpdateInfo.getInvalid(mCurrentVersion);
         }
-        File downloadDirectoryFile =
-            new File(Environment.getExternalStorageDirectory(), dir);
         if (!downloadDirectoryFile.exists()) {
             return DownloadedUpdateInfo.getInvalid(mCurrentVersion);
         }
@@ -287,8 +349,7 @@ public class UpdateManager {
         File[] files = downloadDirectoryFile.listFiles();
         File latestApk = null;
         for (File file : files) {
-            if (file.isFile()
-                && file.getName().endsWith(".apk")
+            if (isUpdateApk(file)
                 && (latestApk == null || file.lastModified() > latestApk.lastModified())) {
                 latestApk = file;
             }
@@ -310,8 +371,12 @@ public class UpdateManager {
             synchronized (mLock) {
                 mLastAvailableUpdateInfo =
                     AvailableUpdateInfo.fromResponse(mCurrentVersion, response);
+                if (isDownloadInProgress()) {
+                    return;  // the folder holds a partial file; the receiver posts the events
+                }
                 mLastDownloadedUpdateInfo = getLastDownloadedUpdateInfo();
-                LOG.i("received package index; lastAvailableUpdate: " + mLastAvailableUpdateInfo);
+                LOG.i("received package index; lastAvailableUpdate: " + mLastAvailableUpdateInfo
+                    + "; lastDownloadedUpdate: " + mLastDownloadedUpdateInfo);
                 postEvents();
             }
         }
@@ -340,12 +405,7 @@ public class UpdateManager {
         @Override public void onReceive(Context context, Intent intent) {
             synchronized (mDownloadLock) {
                 if (!isDownloadInProgress()) {
-                    LOG.e(
-                        "Received an ACTION_DOWNLOAD_COMPLETED intent when no download was in "
-                            + "progress. This indicates that this receiver was registered "
-                            + "incorrectly. Unregistering receiver.");
-                    mApplication.unregisterReceiver(this);
-                    return;
+                    return;  // the receiver is unregistered whenever no download runs
                 }
 
                 long receivedDownloadId =
@@ -359,48 +419,42 @@ public class UpdateManager {
                     return;
                 }
 
-                // We have received the intent for our download, so we'll call the download finished
-                // and unregister the receiver.
-                mDownloadId = -1;
-                mApplication.unregisterReceiver(this);
-
-                final String uriString;
                 try (Cursor cursor = mDownloadManager.query(
                     new DownloadManager.Query().setFilterById(receivedDownloadId))) {
                     if (!cursor.moveToFirst()) {
                         LOG.w(
                             "Received download ID " + receivedDownloadId + " does not exist.");
-                        // TODO: Consider firing an event.
+                        mDownloadId = -1;
+                        unregisterDownloadReceiver();
                         return;
                     }
 
                     int status = cursor.getInt(
                         cursor.getColumnIndex(DownloadManager.COLUMN_STATUS));
+                    if (status != DownloadManager.STATUS_SUCCESSFUL
+                        && status != DownloadManager.STATUS_FAILED) {
+                        return;  // not finished: a broadcast this download did not send
+                    }
+                    // Our download has ended: stop listening.
+                    mDownloadId = -1;
+                    unregisterDownloadReceiver();
                     if (status != DownloadManager.STATUS_SUCCESSFUL) {
                         LOG.w("Update download failed with status " + status + ".");
                         // TODO: Consider firing an event.
                         return;
                     }
 
-                    uriString = cursor.getString(
+                    String localUri = cursor.getString(
                         cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI));
-                    if (uriString == null) {
-                        LOG.w("No path for a downloaded file exists.");
-                        // TODO: Consider firing an event.
-                        return;
+                    if (localUri != null
+                        && !Uri.parse(localUri).getPath().equals(mDownloadFile.getAbsolutePath())) {
+                        LOG.w("Download landed at %1$s, not %2$s", localUri, mDownloadFile);
                     }
                 }
 
-                try {
-                    Uri.parse(uriString);
-                } catch (IllegalArgumentException e) {
-                    LOG.w(e, "Path for downloaded file is invalid: %1$s.", uriString);
-                    // TODO: Consider firing an event.
-                    return;
-                }
-
-                mLastDownloadedUpdateInfo =
-                    DownloadedUpdateInfo.fromUri(mCurrentVersion, uriString);
+                // The file this class chose: the one the FileProvider can hand to the installer.
+                mLastDownloadedUpdateInfo = DownloadedUpdateInfo.fromUri(
+                    mCurrentVersion, "file://" + mDownloadFile.getAbsolutePath());
                 LOG.i("downloaded update: " + mLastDownloadedUpdateInfo);
 
                 if (!mLastDownloadedUpdateInfo.isValid) {

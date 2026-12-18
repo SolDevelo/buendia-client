@@ -225,11 +225,11 @@ android {
     defaultConfig {
         applicationId appId
         minSdkVersion 23
-        // Bumped from 22 → 24 so Android 14+ (API 34+) will accept the
-        // install. 24 is the minimum target; behavior changes from 22 to 24
-        // are minor and likely don't affect Buendia. If we go higher (26+)
-        // we'd hit background-execution limits and need scoped-storage work.
-        targetSdkVersion 24
+        // 34 (Android 14), as MSF approved. 35 would force edge-to-edge drawing on
+        // Android 15, a UI change. The Android 14 rules it brings in (receiver export
+        // flags, cleartext, the Apache HTTP library, custom toasts) are handled in the
+        // manifest, SyncManager, UpdateManager and BigToast.
+        targetSdkVersion 34
         multiDexEnabled true
 
         versionCode versionInteger
@@ -281,11 +281,13 @@ android {
                 storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
             }
         } else {
+            // Without CI the passphrase also comes from the environment: Gradle 8 runs the
+            // build in a process with no console, so it cannot be typed in.
             release {
                 storeFile file(new File(clientRoot, 'zestybuendia.jks'))
-                storePassword ''
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: ''
                 keyAlias 'buendia'
-                keyPassword ''
+                keyPassword System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: ''
             }
         }
     }
@@ -326,24 +328,18 @@ android {
 
 gradle.taskGraph.whenReady {
     taskGraph ->
-        if (taskGraph.hasTask(':app:assembleRelease')) {
+        // Any task that signs the release APK (assembleRelease, assemble, build, packageRelease…).
+        if (taskGraph.allTasks.any { it.path == ':app:packageRelease' }) {
             def cfg = android.signingConfigs.release
             if (!cfg.storeFile.exists()) {
-                throw new IllegalStateException("No keystore found at ${cfg.storeFile}.")
+                throw new IllegalStateException(
+                    "No keystore found at ${cfg.storeFile}. Set CI=1, ANDROID_KEYSTORE_FILE and "
+                        + "ANDROID_KEYSTORE_PASSWORD, or build it with deploy/apk/build-apk.sh.")
             }
             if (!cfg.storePassword || !cfg.keyPassword) {
-                if (System.getenv("CI")) {
-                    throw new IllegalArgumentException("ANDROID_KEYSTORE_PASSWORD must be set in the environment.")
-                }
-                if (System.console() == null) {
-                    throw new IllegalStateException("Assembling the release build only works from command line with the Gradle Daemon disabled. Please run ./gradlew --no-daemon :app:assembleRelease.")
-                }
-                def pass = new String(System.console().readPassword("\nPlease enter key passphrase: "))
-                if (!pass) {
-                    throw new IllegalArgumentException("You must enter a password to proceed.")
-                }
-                cfg.storePassword = pass
-                cfg.keyPassword = pass
+                throw new IllegalArgumentException(
+                    "Set ANDROID_KEYSTORE_PASSWORD (and, with CI=1, ANDROID_KEYSTORE_FILE) to sign "
+                        + "the release APK, or build it with deploy/apk/build-apk.sh.")
             }
         }
 }

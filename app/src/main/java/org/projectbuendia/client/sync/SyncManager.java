@@ -17,6 +17,8 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Bundle;
 
+import androidx.core.content.ContextCompat;
+
 import org.projectbuendia.client.App;
 import org.projectbuendia.client.AppSettings;
 import org.projectbuendia.client.R;
@@ -67,8 +69,9 @@ public class SyncManager {
 
     public SyncManager(SyncScheduler scheduler) {
         mScheduler = scheduler;
-        App.getContext()
-            .registerReceiver(new StatusReceiver(), new IntentFilter(STATUS_ACTION));
+        // Only this app sends STATUS_ACTION; Android 14 requires the receiver to say so.
+        ContextCompat.registerReceiver(App.getContext(), new StatusReceiver(),
+            new IntentFilter(STATUS_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED);
     }
 
     public boolean getNewSyncsSuppressed() {

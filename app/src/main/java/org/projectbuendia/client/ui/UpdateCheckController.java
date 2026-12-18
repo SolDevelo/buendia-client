@@ -107,6 +107,7 @@ public class UpdateCheckController {
     public void onEventMainThread(BaseActivity.DownloadRequestedEvent event) {
         if (mAvailableUpdateInfo != null) {
             App.getUpdateManager().startDownload(mAvailableUpdateInfo);
+            updateAvailabilityNotifications();  // the "Download" bar goes now, not at the next check
         }
     }
 
