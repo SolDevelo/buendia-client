@@ -31,8 +31,11 @@ public class EditAndClearDataPreference extends EditTextPreference {
     }
 
     public void onDialogClosed(boolean positive) {
+        String entered = getEditText().getText().toString();
         super.onDialogClosed(positive);
-        if (positive) {
+        // A value the change listener refused is not stored: keep the data too.
+        boolean refused = positive && !entered.equals(getText());
+        if (positive && !refused) {
             dialog = ProgressDialog.show(getContext(), "Clearing data", "Clearing all local data...");
             App.reset(dialog::dismiss);
         }

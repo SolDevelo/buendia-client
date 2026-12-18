@@ -33,6 +33,8 @@ import android.view.MenuItem;
 import org.projectbuendia.client.App;
 import org.projectbuendia.client.AppSettings;
 import org.projectbuendia.client.R;
+import org.projectbuendia.client.net.PinnedTls;
+import org.projectbuendia.client.net.ServerAddress;
 import org.projectbuendia.client.sync.SyncManager;
 import org.projectbuendia.client.ui.login.LoginActivity;
 import org.projectbuendia.client.utils.Logger;
@@ -67,6 +69,7 @@ public class SettingsActivity extends PreferenceActivity {
      */
     static final String[] PREF_KEYS = {
         "server",
+        "server_key_sha256",
         "openmrs_user",
         "openmrs_password",
         "openmrs_root_url",
@@ -88,9 +91,15 @@ public class SettingsActivity extends PreferenceActivity {
 
     static Dialog sSyncPendingDialog = null;
 
-    /** A listener that performs updates when any preference's value changes. */
+    /** A listener that performs updates when any preference's value changes; a refused value keeps its summary. */
     static final Preference.OnPreferenceChangeListener sPrefListener = (pref, value) -> {
-        updatePrefSummary(pref, value);
+        boolean accepted = onPrefChange(pref, value);
+        if (accepted) updatePrefSummary(pref, value);
+        return accepted;
+    };
+
+    /** Applies a changed preference's side effects; returns false to refuse the value. */
+    static boolean onPrefChange(Preference pref, Object value) {
         if (updatingPrefValues)
             return true; // prevent endless recursion
 
@@ -103,19 +112,30 @@ public class SettingsActivity extends PreferenceActivity {
             if (pref.getKey() != null) switch (pref.getKey()) {
                 case "server":
                     if (!str.equals("")) {
-                        setTextAndSummary(prefs, "openmrs_root_url", "http://" + str + ":9000/openmrs");
-                        setTextAndSummary(prefs, "package_server_root_url", "http://" + str + ":9001");
+                        String rootUrl = ServerAddress.openmrsRootUrl(str);
+                        if (rootUrl == null) {
+                            BigToast.show(R.string.server_address_invalid);
+                            return false;
+                        }
+                        setTextAndSummary(prefs, "openmrs_root_url", rootUrl);
+                    }
+                    break;
+                case "server_key_sha256":
+                    String pin = PinnedTls.normalise(str);
+                    if (!pin.isEmpty() && !PinnedTls.isValid(pin)) {
+                        BigToast.show(R.string.server_key_invalid);
+                        return false;
                     }
                     break;
                 case "openmrs_root_url":
-                    if (!str.equals("http://" + server + ":9000/openmrs")) {
+                    if (isPlainHttp(str)) return false;
+                    if (!str.equals(ServerAddress.openmrsRootUrl(server))) {
                         setTextAndSummary(prefs, "server", "");
                     }
                     break;
                 case "package_server_root_url":
-                    if (!str.equals("http://" + server + ":9001")) {
-                        setTextAndSummary(prefs, "server", "");
-                    }
+                    // Its own setting (empty: no package server); only HTTPS through the pinned client.
+                    if (isPlainHttp(str)) return false;
                     break;
                 case "periodic_sync_disabled":
                     SyncManager syncManager = App.getSyncManager();
@@ -132,7 +152,7 @@ public class SettingsActivity extends PreferenceActivity {
             updatingPrefValues = false;
         }
         return true;
-    };
+    }
 
     public static void start(Context caller) {
         caller.startActivity(new Intent(caller, SettingsActivity.class));
@@ -235,6 +255,13 @@ public class SettingsActivity extends PreferenceActivity {
         }
     }
 
+    /** Plain HTTP is refused for every server URL: the tablet speaks only HTTPS to the site. */
+    static boolean isPlainHttp(String url) {
+        if (!url.trim().toLowerCase(Locale.ROOT).startsWith("http://")) return false;
+        BigToast.show(R.string.server_address_invalid);
+        return true;
+    }
+
     static void updatePrefSummary(Preference pref, Object value) {
         String str = Utils.toNonnullString(value);
         if (pref.getKey() != null) switch (pref.getKey()) {
@@ -252,6 +279,11 @@ public class SettingsActivity extends PreferenceActivity {
                 String dots = "";
                 while (dots.length() < str.length()) dots += "•";
                 pref.setSummary(Utils.isEmpty(str) ? "" : dots);
+                break;
+            case "server_key_sha256":
+                pref.setSummary(Utils.isEmpty(str)
+                    ? pref.getContext().getString(R.string.pref_summary_server_key_sha256_unset)
+                    : PinnedTls.normalise(str));
                 break;
             case "locale":
                 Locale locale = Utils.toLocale(str);

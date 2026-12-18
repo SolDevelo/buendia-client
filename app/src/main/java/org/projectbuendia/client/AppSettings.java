@@ -15,6 +15,8 @@ import android.content.SharedPreferences;
 import android.content.res.Resources;
 import androidx.annotation.NonNull;
 
+import org.projectbuendia.client.net.PinnedTls;
+import org.projectbuendia.client.net.ServerAddress;
 import org.projectbuendia.client.utils.Utils;
 
 import java.util.ArrayList;
@@ -49,13 +51,35 @@ public class AppSettings {
         return Utils.hasChars(server) ? server : resources.getString(R.string.server_default);
     }
 
+    /**
+     * Sets the server address as typed and, when it is a valid HTTPS address, the OpenMRS root URL built from it.
+     * The package server URL is set on its own (Advanced settings): a LIME site has none by default.
+     */
     public void setServer(String server) {
         server = server.trim();
-        prefs.edit()
-            .putString("server", server)
-            .putString("openmrs_root_url", "http://" + server + ":9000/openmrs")
-            .putString("package_server_root_url", "http://" + server + ":9001")
-            .commit();
+        SharedPreferences.Editor editor = prefs.edit().putString("server", server);
+        String rootUrl = ServerAddress.openmrsRootUrl(server);
+        if (rootUrl != null) editor.putString("openmrs_root_url", rootUrl);
+        editor.commit();
+    }
+
+    /** The SHA-256 of the server's public key that the tablet pins (upper-case hex), or "" when none is set. */
+    public @NonNull String getServerKeySha256() {
+        return PinnedTls.normalise(prefs.getString("server_key_sha256",
+            resources.getString(R.string.server_key_sha256_default)));
+    }
+
+    /** Stores a fingerprint as typed (separators and case ignored); "" clears it. Returns false if it is invalid. */
+    public boolean setServerKeySha256(String fingerprint) {
+        String pin = PinnedTls.normalise(fingerprint);
+        if (!pin.isEmpty() && !PinnedTls.isValid(pin)) return false;
+        prefs.edit().putString("server_key_sha256", pin).commit();
+        return true;
+    }
+
+    /** Whether a package server for APK updates is configured. */
+    public boolean hasPackageServer() {
+        return Utils.hasChars(getPackageServerUrl().trim());
     }
 
     /** Constructs the URL for a given URL path under the OpenMRS root URL. */
@@ -97,7 +121,9 @@ public class AppSettings {
      * the OpenMRS password pref is set to anything.
      */
     public boolean isAuthorized() {
-        return Utils.hasChars(getOpenmrsPassword());
+        // A server the tablet cannot verify is no authorization: without a fingerprint (a build may bake in
+        // the credentials, never the site's key) the app opens the authorization screen to ask for it.
+        return Utils.hasChars(getOpenmrsPassword()) && Utils.hasChars(getServerKeySha256());
     }
 
     /**

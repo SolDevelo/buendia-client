@@ -103,7 +103,7 @@ You can always manually change the OpenMRS server, username, and password on the
     def openmrsUserDefault = 'buendia'
     def openmrsPasswordDefault = 'buendia'
 
-By default, the client is built with its **Server** set to `dev.projectbuendia.org`, which is an instance of the OpenMRS server with dummy data that we use for development.  For release builds, we set this to simply `server`, which is the hostname of the Edison server in real deployments.  (When you set the **Server** to, say, `blarg`, the **OpenMRS base URL** is automatically set to `http://blarg:9000/openmrs`.  If you need to use a different port or path, you can edit the URL directly in the Advanced page in Settings.)
+By default, the client is built with its **Server** set to `dev.projectbuendia.org`, which is an instance of the OpenMRS server with dummy data that we use for development.  For release builds, we set this to simply `server`, which is the hostname of the Edison server in real deployments.  (When you set the **Server** to, say, `blarg`, the **OpenMRS base URL** is automatically set to `https://blarg/openmrs`; a port can be added, as in `blarg:8443`.  If you need a different path, you can edit the URL directly in the Advanced page in Settings.  The app speaks only HTTPS and trusts only the server whose public key matches the **Server key fingerprint** setting, which it asks for at authorization: the SHA-256 a LIME Ebola site prints on first start.)
 
 If you want to run the client with an OpenMRS server that you have built locally, you have three options:
 
@@ -156,7 +156,7 @@ To set up an emulator with some settings that are known to work:
           * Enable keyboard input: turn this off for a realistic simulation (on-screen soft keyboard); turn this on for the convenience of typing with your real keyboard instead of clicking the tablet keyboard
   * Click **Finish**
 
-The emulated tablet will not have access to the Internet, but it will see your computer at IP address 10.0.2.2, so you'll need to run an OpenMRS server on your computer and then set the client's **OpenMRS base URL** to `http://10.0.2.2:9000/openmrs`.  If you edit `app/build.gradle` and change
+The emulated tablet will not have access to the Internet, but it will see your computer at IP address 10.0.2.2, so you'll need to run an OpenMRS server behind HTTPS on your computer (a LIME Ebola site does this) and then set the client's **Server** to `10.0.2.2` (with the HTTPS port if it is not 443) and its **Server key fingerprint** to that server's.  If you edit `app/build.gradle` and change
 
     def openmrsRootUrlDefault = openmrsRootUrlDev;
 
@@ -164,7 +164,7 @@ to
 
     def openmrsRootUrlDefault = openmrsRootUrlLocalhost;
 
-the client will have its server URL set to `http://10.0.2.2:9000/openmrs` by default.
+the client will have its server URL set to `https://10.0.2.2/openmrs` by default (`-PserverKeySha256=<fingerprint>` bakes the fingerprint into a test build).
 
 ### Faking Tablet Resolution on Non Tablet Devices
 

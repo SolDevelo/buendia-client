@@ -22,15 +22,25 @@
             android:key="locale"
             android:title="@string/pref_title_language" />
 
-        <!-- The hostname to use as both OpenMRS server and package server -->
+        <!-- The site server's address (host or IP, optionally :port); the OpenMRS URL is https://<it>/openmrs -->
         <org.projectbuendia.client.widgets.EditAndClearDataPreference
             android:key="server"
             android:title="@string/pref_title_server"
             android:defaultValue="@string/server_default"
             android:selectAllOnFocus="true"
             android:inputType="text"
-            android:digits="abcdefghijklmnopqrstuvwxyz0123456789."
+            android:digits="abcdefghijklmnopqrstuvwxyz0123456789.-:[]"
             android:capitalize="none"
+            android:singleLine="true"
+            android:maxLines="1" />
+
+        <!-- SHA-256 of the site server's public key: the only server key the tablet trusts -->
+        <EditTextPreference
+            android:key="server_key_sha256"
+            android:title="@string/pref_title_server_key_sha256"
+            android:defaultValue="@string/server_key_sha256_default"
+            android:selectAllOnFocus="true"
+            android:inputType="textNoSuggestions|textCapCharacters"
             android:singleLine="true"
             android:maxLines="1" />
 

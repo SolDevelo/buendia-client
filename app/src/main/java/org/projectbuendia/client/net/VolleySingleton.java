@@ -19,9 +19,6 @@ import com.android.volley.RequestQueue;
 import com.android.volley.RetryPolicy;
 import com.android.volley.toolbox.Volley;
 import com.circle.android.api.OkHttpStack;
-import org.projectbuendia.client.DevTools;
-
-import okhttp3.OkHttpClient;
 
 import org.projectbuendia.client.utils.Logger;
 import org.projectbuendia.client.utils.Utils;
@@ -60,12 +57,10 @@ public class VolleySingleton {
     }
 
     private VolleySingleton(Context context) {
-        // In debug builds, DevTools lets Stetho inspect all our network requests.
-        final OkHttpClient client = DevTools.addNetworkInspector(new OkHttpClient.Builder()).build();
-
+        // Every request asks PinnedTls for the client, so a changed server fingerprint applies to the next request.
         // getApplicationContext() is key, it keeps you from leaking the
         // Activity or BroadcastReceiver if someone passes one in.
         mRequestQueue = Volley.newRequestQueue(
-            context.getApplicationContext(), new OkHttpStack(client));
+            context.getApplicationContext(), new OkHttpStack(PinnedTls::client));
     }
 }

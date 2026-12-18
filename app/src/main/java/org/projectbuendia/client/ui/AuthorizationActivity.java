@@ -22,6 +22,7 @@ import org.projectbuendia.client.R;
 import org.projectbuendia.client.events.user.FetchUsersTaskFailedEvent;
 import org.projectbuendia.client.events.user.UsersFetchedEvent;
 import org.projectbuendia.client.ui.login.LoginActivity;
+import org.projectbuendia.client.net.ServerAddress;
 import org.projectbuendia.client.user.FetchUsersTask;
 import org.projectbuendia.client.utils.Utils;
 
@@ -31,6 +32,7 @@ import org.projectbuendia.client.utils.Utils;
  */
 public class AuthorizationActivity extends BaseActivity {
     private EditText serverField;
+    private EditText serverKeyField;
     private EditText usernameField;
     private EditText passwordField;
     private Button authorizeButton;
@@ -52,21 +54,23 @@ public class AuthorizationActivity extends BaseActivity {
 
         setContentView(R.layout.authorization_activity);
         serverField = findViewById(R.id.server_field);
+        serverKeyField = findViewById(R.id.server_key_field);
         usernameField = findViewById(R.id.openmrs_user_field);
         passwordField = findViewById(R.id.openmrs_password_field);
         authorizeButton = findViewById(R.id.authorize_button);
 
-        new EditTextWatcher(serverField, usernameField, passwordField).onChange(this::updateUi);
+        new EditTextWatcher(serverField, serverKeyField, usernameField, passwordField).onChange(this::updateUi);
         authorizeButton.setOnClickListener(this::submit);
 
         populateFields();
         updateUi();
-        Utils.focusFirstEmptyField(serverField, usernameField, passwordField);
+        Utils.focusFirstEmptyField(serverField, serverKeyField, usernameField, passwordField);
         return true;
     }
 
     private void populateFields() {
         serverField.setText(settings.getServer());
+        serverKeyField.setText(settings.getServerKeySha256());
         usernameField.setText(settings.getOpenmrsUser());
         passwordField.setText(settings.getOpenmrsPassword());
     }
@@ -76,14 +80,24 @@ public class AuthorizationActivity extends BaseActivity {
         String username = usernameField.getText().toString();
         String password = passwordField.getText().toString();
         authorizeButton.setEnabled(Utils.hasChars(server)
+            && Utils.hasChars(serverKeyField.getText().toString())
             && Utils.hasChars(username) && Utils.hasChars(password));
-        settings.setServer(server);
     }
 
     private void submit(View view) {
         String server = serverField.getText().toString().trim();
         String username = usernameField.getText().toString();
         String password = passwordField.getText().toString();
+        // Checked on submit, not per keystroke; both are saved before the first request, which they secure.
+        if (ServerAddress.openmrsRootUrl(server) == null) {
+            serverField.setError(getString(R.string.server_address_invalid));
+            return;
+        }
+        if (!settings.setServerKeySha256(serverKeyField.getText().toString())) {
+            serverKeyField.setError(getString(R.string.server_key_invalid));
+            return;
+        }
+        settings.setServer(server);
         new FetchUsersTask(App.getCrudEventBus(), server, username, password).execute();
         progressDialog = u.showProgressDialog(
             getString(R.string.title_authorizing), getString(R.string.please_wait_ellipsis));

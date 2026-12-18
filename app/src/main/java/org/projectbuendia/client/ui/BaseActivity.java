@@ -151,6 +151,11 @@ public abstract class BaseActivity extends FragmentActivity {
         }
         idleStartTime = Instant.now();
         tick.run();
+        // The fingerprint may have been cleared in Settings while this screen was in the background. Checked last,
+        // once everything onPause undoes is registered: jumping finishes this activity, and onPause runs next.
+        if (settings != null && !settings.isAuthorized() && !(this instanceof AuthorizationActivity)) {
+            Utils.jumpToActivity(this, AuthorizationActivity.class);
+        }
     }
 
     @Override protected void onPause() {

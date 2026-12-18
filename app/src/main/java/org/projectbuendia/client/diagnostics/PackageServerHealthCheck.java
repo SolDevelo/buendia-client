@@ -12,21 +12,24 @@
 package org.projectbuendia.client.diagnostics;
 
 import android.app.Application;
-import android.net.Uri;
 import android.os.Handler;
 import android.os.HandlerThread;
 
-import org.apache.http.HttpResponse;
-import org.apache.http.HttpStatus;
-import org.apache.http.client.HttpClient;
-import org.apache.http.client.methods.HttpGet;
-import org.apache.http.conn.HttpHostConnectException;
-import org.apache.http.impl.client.DefaultHttpClient;
 import org.projectbuendia.client.AppSettings;
+import org.projectbuendia.client.net.PinnedTls;
 import org.projectbuendia.client.utils.Logger;
 
 import java.io.IOException;
+import java.net.ConnectException;
+import java.net.HttpURLConnection;
 import java.net.UnknownHostException;
+import java.net.UnknownServiceException;
+
+import javax.net.ssl.SSLException;
+
+import okhttp3.HttpUrl;
+import okhttp3.Request;
+import okhttp3.Response;
 
 /** A {@link HealthCheck} that checks whether the package server is up and running. */
 public class PackageServerHealthCheck extends HealthCheck {
@@ -56,23 +59,25 @@ public class PackageServerHealthCheck extends HealthCheck {
         }
 
         private void performCheck() {
-            Uri uri = Uri.parse(mSettings.getPackageServerUrl(HEALTH_CHECK_ENDPOINT));
-            HttpClient httpClient = new DefaultHttpClient();
-            HttpGet getRequest = new HttpGet(uri.toString());
-            if (getRequest.getURI().getHost() == null) {
+            if (!mSettings.hasPackageServer()) {  // no package server configured: nothing to check
+                resolveAllIssues();
+                return;
+            }
+            String uri = mSettings.getPackageServerUrl(HEALTH_CHECK_ENDPOINT);
+            HttpUrl url = HttpUrl.parse(uri);
+            if (url == null) {
                 LOG.w("Configured package server URL is invalid: %s", uri);
                 reportIssue(HealthIssue.SERVER_CONFIGURATION_INVALID);
                 return;
             }
 
-            try {
-                HttpResponse response = httpClient.execute(getRequest);
-                switch (response.getStatusLine().getStatusCode()) {
-                    case HttpStatus.SC_OK:
+            try (Response response = PinnedTls.client().newCall(new Request.Builder().url(url).build()).execute()) {
+                switch (response.code()) {
+                    case HttpURLConnection.HTTP_OK:
                         LOG.d("Package server check completed, OK.");
                         resolveAllIssues();
                         return;
-                    case HttpStatus.SC_NOT_FOUND:
+                    case HttpURLConnection.HTTP_NOT_FOUND:
                         LOG.d("Package server check completed, 404.");
                         // The package server is reachable if we get a 404.
                         resolveIssue(HealthIssue.PACKAGE_SERVER_HOST_UNREACHABLE);
@@ -84,8 +89,11 @@ public class PackageServerHealthCheck extends HealthCheck {
             } catch (UnknownHostException | IllegalArgumentException e) {
                 LOG.w("Package server unreachable: %s", uri);
                 reportIssue(HealthIssue.PACKAGE_SERVER_HOST_UNREACHABLE);
-            } catch (HttpHostConnectException e) {
-                LOG.w("Package server connection refused: %s", e.getHost());
+            } catch (SSLException | UnknownServiceException e) {
+                LOG.w("Package server refused (TLS): %s: %s", uri, e.getMessage());
+                reportIssue(HealthIssue.PACKAGE_SERVER_HOST_UNREACHABLE);
+            } catch (ConnectException e) {
+                LOG.w("Package server connection refused: %s", url.host());
             } catch (IOException e) {
                 LOG.w(e, "Package server check failed: %s", uri);
             }

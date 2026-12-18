@@ -58,6 +58,11 @@ public class AvailableUpdateInfo {
             LOG.w(e, "Invalid URL in 'url' field: " + latestUpdateInfo.url);
             return getInvalid(currentVersion);
         }
+        // Updates download only over HTTPS with the site's pinned key: no "Download" bar for any other link.
+        if (!"https".equalsIgnoreCase(updateUri.getScheme())) {
+            LOG.w("Ignoring an update that is not offered over HTTPS: " + latestUpdateInfo.url);
+            return getInvalid(currentVersion);
+        }
 
         return new AvailableUpdateInfo(true /*isValid*/, currentVersion, version, updateUri);
     }

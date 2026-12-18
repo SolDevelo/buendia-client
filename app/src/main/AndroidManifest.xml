@@ -49,13 +49,13 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
-        android:usesCleartextTraffic="true"
+        android:usesCleartextTraffic="false"
         >
-        <!-- usesCleartextTraffic: the server is reached over plain HTTP at an address the user sets, until TLS
-             (OML-54). From targetSdk 28 Android refuses cleartext unless the app allows it. -->
+        <!-- usesCleartextTraffic: the site server is reached only over HTTPS, its key pinned (net/PinnedTls).
+             Stated explicitly so that Android 6-8 (the default there is true) refuse plain HTTP as well. -->
 
         <uses-library android:name="android.test.runner" />
-        <!-- Volley's HttpStack and the health checks use org.apache.http, which Android only puts on the
+        <!-- Volley's HttpStack uses org.apache.http, which Android only puts on the
              class path from targetSdk 28 when the app asks for it. -->
         <uses-library android:name="org.apache.http.legacy" android:required="false" />
 

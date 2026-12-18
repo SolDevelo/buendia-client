@@ -427,6 +427,10 @@
 
   <!-- Preference titles and descriptions -->
   <string name="pref_title_server">Buendia server</string>
+  <string name="pref_title_server_key_sha256">Server key fingerprint</string>
+  <string name="pref_summary_server_key_sha256_unset">Not set: the tablet will not connect</string>
+  <string name="server_address_invalid">Enter the server address, e.g. 192.168.1.10 (plain http:// is not allowed).</string>
+  <string name="server_key_invalid">The server key fingerprint is 64 characters 0–9 and A–F, as shown on the server.</string>
   <string name="pref_title_openmrs_user">OpenMRS username</string>
   <string name="pref_title_openmrs_password">OpenMRS password</string>
   <string name="pref_title_openmrs_root_url">OpenMRS base URL</string>

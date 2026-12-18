@@ -12,29 +12,32 @@
 package org.projectbuendia.client.diagnostics;
 
 import android.app.Application;
-import android.net.Uri;
 import android.os.Handler;
 import android.os.HandlerThread;
 
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Sets;
 
-import org.apache.http.HttpResponse;
-import org.apache.http.auth.UsernamePasswordCredentials;
-import org.apache.http.client.HttpClient;
-import org.apache.http.client.methods.HttpGet;
-import org.apache.http.conn.HttpHostConnectException;
-import org.apache.http.impl.auth.BasicScheme;
-import org.apache.http.impl.client.DefaultHttpClient;
 import org.projectbuendia.models.ConceptUuids;
 import org.projectbuendia.client.net.OpenMrsConnectionDetails;
+import org.projectbuendia.client.net.PinnedTls;
 import org.projectbuendia.client.utils.Logger;
 
 import java.io.IOException;
+import java.net.ConnectException;
 import java.net.HttpURLConnection;
 import java.net.UnknownHostException;
+import java.net.UnknownServiceException;
+import java.nio.charset.StandardCharsets;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+
+import javax.net.ssl.SSLException;
+
+import okhttp3.Credentials;
+import okhttp3.HttpUrl;
+import okhttp3.Request;
+import okhttp3.Response;
 
 /**
  * A {@link HealthCheck} that checks whether the Buendia API server is up and responding to HTTP
@@ -132,28 +135,25 @@ public class BuendiaApiHealthCheck extends HealthCheck {
             if (!isRunning.get()) return;
 
             try {
-                Uri uri = Uri.parse(mConnectionDetails.getBuendiaApiUrl() + HEALTH_CHECK_ENDPOINT);
-                HttpClient httpClient = new DefaultHttpClient();
-                HttpGet httpGet = new HttpGet(uri.toString());
-                if (httpGet.getURI().getHost() == null) {
+                String uri = mConnectionDetails.getBuendiaApiUrl() + HEALTH_CHECK_ENDPOINT;
+                HttpUrl url = HttpUrl.parse(uri);
+                if (url == null) {
                     LOG.w("Configured OpenMRS server URL is invalid: %s", uri);
                     reportIssue(HealthIssue.SERVER_CONFIGURATION_INVALID);
                     return;
                 }
 
-                try {
-                    httpGet.addHeader(BasicScheme.authenticate(
-                        new UsernamePasswordCredentials(
-                            mConnectionDetails.getUser(),
-                            mConnectionDetails.getPassword()),
-                        "UTF-8", false));
-                    LOG.i("HTTP GET: " + httpGet.getURI());
-                    HttpResponse httpResponse = httpClient.execute(httpGet);
-                    LOG.i("Response: " + httpResponse.getStatusLine());
-                    if (httpResponse.getStatusLine().getStatusCode() != HttpURLConnection.HTTP_OK) {
-                        LOG.w("The OpenMRS URL '%1$s' returned unexpected error code: %2$s",
-                            uri, httpResponse.getStatusLine().getStatusCode());
-                        switch (httpResponse.getStatusLine().getStatusCode()) {
+                Request request = new Request.Builder().url(url)
+                    .header("Authorization", Credentials.basic(
+                        mConnectionDetails.getUser(), mConnectionDetails.getPassword(), StandardCharsets.UTF_8))
+                    .build();
+                LOG.i("HTTP GET: " + url);
+                try (Response httpResponse = PinnedTls.client().newCall(request).execute()) {
+                    int status = httpResponse.code();
+                    LOG.i("Response: " + status);
+                    if (status != HttpURLConnection.HTTP_OK) {
+                        LOG.w("The OpenMRS URL '%1$s' returned unexpected error code: %2$s", uri, status);
+                        switch (status) {
                             // TODO(ping): Detect whether the HTTP error code is coming
                             // from a Buendia server or a zealous network firewall.
                             case HttpURLConnection.HTTP_INTERNAL_ERROR:
@@ -181,8 +181,13 @@ public class BuendiaApiHealthCheck extends HealthCheck {
                     LOG.w("OpenMRS server unreachable: %s", uri);
                     reportIssue(HealthIssue.SERVER_HOST_UNREACHABLE);
                     return;
-                } catch (HttpHostConnectException e) {
-                    LOG.w("OpenMRS server connection refused: %s", e.getHost());
+                } catch (SSLException | UnknownServiceException e) {
+                    // Refused by TLS: the server's key does not match the fingerprint, none is set, or plain HTTP.
+                    LOG.w("OpenMRS server refused (TLS): %s: %s", uri, e.getMessage());
+                    reportIssue(HealthIssue.SERVER_HOST_UNREACHABLE);
+                    return;
+                } catch (ConnectException e) {
+                    LOG.w("OpenMRS server connection refused: %s", url.host());
                 } catch (IOException e) {
                     LOG.w("OpenMRS server health check failed: %s", uri);
                     return;

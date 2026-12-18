@@ -49,8 +49,33 @@
                 android:ems="10"
                 android:inputType=""
                 android:maxLength="50"
+                android:nextFocusDown="@id/server_key_field"
+                android:nextFocusRight="@id/server_key_field"
+                />
+
+        </TableRow>
+
+        <TableRow
+            android:layout_width="fill_parent"
+            android:layout_height="fill_parent"
+            >
+
+            <TextView
+                style="@style/field_label"
+                android:text="@string/pref_title_server_key_sha256"
+                />
+
+            <EditText
+                android:id="@+id/server_key_field"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ems="10"
+                android:inputType="textNoSuggestions|textCapCharacters"
+                android:maxLength="100"
                 android:nextFocusDown="@id/openmrs_user_field"
                 android:nextFocusRight="@id/openmrs_user_field"
+                android:nextFocusUp="@id/server_field"
+                android:nextFocusLeft="@id/server_field"
                 />
 
         </TableRow>
@@ -74,8 +99,8 @@
                 android:maxLength="50"
                 android:nextFocusDown="@id/openmrs_password_field"
                 android:nextFocusRight="@id/openmrs_password_field"
-                android:nextFocusUp="@id/server_field"
-                android:nextFocusLeft="@id/server_field"
+                android:nextFocusUp="@id/server_key_field"
+                android:nextFocusLeft="@id/server_key_field"
                 />
 
         </TableRow>

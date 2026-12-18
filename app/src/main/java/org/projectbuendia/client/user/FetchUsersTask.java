@@ -21,6 +21,7 @@ import org.projectbuendia.client.events.user.FetchUsersTaskFailedEvent;
 import org.projectbuendia.client.events.user.UsersFetchedEvent;
 import org.projectbuendia.client.json.JsonUser;
 import org.projectbuendia.client.net.OpenMrsConnectionDetails;
+import org.projectbuendia.client.net.ServerAddress;
 import org.projectbuendia.client.net.VolleySingleton;
 import org.projectbuendia.client.utils.Logger;
 
@@ -47,7 +48,7 @@ public class FetchUsersTask extends AsyncTask<Object, Void, Set<JsonUser>> {
             VolleySingleton.getInstance(App.getInstance()), null
         ) {
             @Override public String getBuendiaApiUrl() {
-                return "http://" + server + ":9000/openmrs/ws/rest/buendia";
+                return ServerAddress.openmrsRootUrl(server) + "/ws/rest/buendia";
             }
 
             @Override public String getUser() {

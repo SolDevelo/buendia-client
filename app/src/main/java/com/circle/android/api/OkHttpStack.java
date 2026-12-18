@@ -55,19 +55,24 @@ import java.util.concurrent.TimeUnit;
  */
 public class OkHttpStack implements HttpStack {
 
-    private final OkHttpClient mClient;
+    /** Supplies the client per request, so a client rebuilt after a settings change is used at once. */
+    public interface ClientSource {
+        OkHttpClient get();
+    }
 
-    public OkHttpStack(OkHttpClient client) {
-        this.mClient = client;
+    private final ClientSource mClientSource;
+
+    public OkHttpStack(ClientSource clientSource) {
+        this.mClientSource = clientSource;
     }
 
     @Override
     public HttpResponse performRequest(Request<?> request, Map<String, String> additionalHeaders)
             throws IOException, AuthFailureError {
 
-        // newBuilder() shares the connection pool and interceptors with mClient.
+        // newBuilder() shares the connection pool, TLS settings and interceptors with the source's client.
         int timeoutMs = request.getTimeoutMs();
-        OkHttpClient client = mClient.newBuilder()
+        OkHttpClient client = mClientSource.get().newBuilder()
             .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
             .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
             .writeTimeout(timeoutMs, TimeUnit.MILLISECONDS)

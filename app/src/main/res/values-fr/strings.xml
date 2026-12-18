@@ -424,6 +424,10 @@ S\'il vous plaît patienter pendant que les données du patient et l\'emplacemen
 
   <!-- Preference titles and descriptions -->
   <string name="pref_title_server">Serveur Buendia</string>
+  <string name="pref_title_server_key_sha256">Empreinte de la clé du serveur</string>
+  <string name="pref_summary_server_key_sha256_unset">Non définie : la tablette ne se connectera pas</string>
+  <string name="server_address_invalid">Saisissez l’adresse du serveur, par ex. 192.168.1.10 (http:// non chiffré n’est pas autorisé).</string>
+  <string name="server_key_invalid">L’empreinte de la clé du serveur compte 64 caractères 0–9 et A–F, comme affiché sur le serveur.</string>
   <string name="pref_title_openmrs_user">Nom d\'utilisateur d\'OpenMRS</string>
   <string name="pref_title_openmrs_password">Mot de passe d\'OpenMRS</string>
   <string name="pref_title_openmrs_root_url">URL de base d\'OpenMRS</string>

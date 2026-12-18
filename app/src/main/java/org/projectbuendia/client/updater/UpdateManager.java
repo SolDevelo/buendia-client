@@ -12,20 +12,17 @@
 package org.projectbuendia.client.updater;
 
 import android.app.Application;
-import android.app.DownloadManager;
-import android.content.BroadcastReceiver;
-import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.widget.Toast;
 
-import androidx.core.content.ContextCompat;
+import androidx.annotation.NonNull;
 import androidx.core.content.FileProvider;
 
 import com.android.volley.NoConnectionError;
@@ -40,13 +37,21 @@ import org.projectbuendia.client.events.UpdateAvailableEvent;
 import org.projectbuendia.client.events.UpdateNotAvailableEvent;
 import org.projectbuendia.client.events.UpdateReadyToInstallEvent;
 import org.projectbuendia.client.json.JsonUpdateInfo;
+import org.projectbuendia.client.net.PinnedTls;
 import org.projectbuendia.client.utils.LexicographicVersion;
 import org.projectbuendia.client.utils.Logger;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.List;
 
 import de.greenrobot.event.EventBus;
+import okhttp3.Call;
+import okhttp3.Callback;
+import okhttp3.HttpUrl;
+import okhttp3.Request;
+import okio.BufferedSink;
+import okio.Okio;
 
 /**
  * An object that manages auto-updating of the application from a configurable package server.
@@ -73,8 +78,8 @@ public class UpdateManager {
     private static final String DOWNLOAD_SUBDIR = "updates";
     /** Authority suffix of the FileProvider declared in the manifest. */
     private static final String FILE_PROVIDER_SUFFIX = ".updates";
-    private static final IntentFilter sDownloadCompleteIntentFilter =
-        new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+    /** Suffix of the file a download writes to; it is renamed to the .apk name only once complete. */
+    private static final String PARTIAL_SUFFIX = ".part";
 
     private final Object mLock = new Object();
 
@@ -83,8 +88,8 @@ public class UpdateManager {
 
     private final PackageManager mPackageManager;
     private final LexicographicVersion mCurrentVersion;
-    private final DownloadManager mDownloadManager;
     private final AppSettings mSettings;
+    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
 
     private Instant mLastCheckForUpdateTime = new Instant(0 /*instant*/);
     private AvailableUpdateInfo mLastAvailableUpdateInfo = null;
@@ -95,12 +100,10 @@ public class UpdateManager {
 
     private final Object mDownloadLock = new Object();
 
-    // ID of the currently running download, or -1 if no download is underway.
-    private long mDownloadId = -1;
-    // The file and version of the running download, and its completion receiver (null when none).
+    // The running download over the pinned HTTPS client, its file and version (null when none).
+    private Call mDownloadCall = null;
     private File mDownloadFile = null;
     private LexicographicVersion mDownloadVersion = null;
-    private DownloadUpdateReceiver mDownloadReceiver = null;
 
     /**
      * Ensures that a check for available updates has been initiated within the
@@ -112,6 +115,11 @@ public class UpdateManager {
      * UpdateAvailableEvent and UpdateReadyToInstallEvent.
      */
     public void checkForUpdate() {
+        if (!mSettings.hasPackageServer()) {  // no package server configured (a LIME site has none yet)
+            EventBus.getDefault().removeStickyEvent(UpdateAvailableEvent.class);
+            EventBus.getDefault().removeStickyEvent(UpdateReadyToInstallEvent.class);
+            return;
+        }
         Instant now = Instant.now();
         if (now.isBefore(mLastCheckForUpdateTime.plus(
             Duration.standardSeconds(mSettings.getApkUpdateInterval() - 1)))) {
@@ -119,7 +127,7 @@ public class UpdateManager {
                 // This immediate check just updates the event state to match any current
                 // knowledge of an available or downloaded update.  The more interesting
                 // calls to postEvents occur below in PackageIndexReceivedListener and
-                // DownloadReceiver.
+                // finishDownload.
                 postEvents();
             }
             return;
@@ -132,7 +140,7 @@ public class UpdateManager {
 
     /** Returns true if a download is in progress. */
     public boolean isDownloadInProgress() {
-        return mDownloadId >= 0;
+        return mDownloadCall != null;
     }
 
     /**
@@ -157,8 +165,8 @@ public class UpdateManager {
     }
 
     /**
-     * Starts downloading an available update in the background, registering a
-     * DownloadUpdateReceiver to be invoked when the download is complete.
+     * Starts downloading an available update in the background over the pinned HTTPS client (the same
+     * certificate check as every other request to the site), into the app's own updates folder.
      * @return whether a new download was started; {@code false} if the download failed to start.
      */
     public boolean startDownload(AvailableUpdateInfo availableUpdateInfo) {
@@ -170,39 +178,62 @@ public class UpdateManager {
             cancelDownload();
 
             try {
+                HttpUrl url = HttpUrl.parse(availableUpdateInfo.updateUri.toString());
+                if (url == null || !url.isHttps()) {
+                    LOG.w("Refusing an update URL that is not HTTPS: %1$s", availableUpdateInfo.updateUri);
+                    return false;
+                }
                 File dir = getDownloadDirectory();
                 if (dir == null) {
                     LOG.e("no external storage is available, can't start download");
                     return false;
                 }
-                removeOurDownloads();
                 deleteDownloadedApks(dir);
                 String filename = MODULE_NAME + "-"
                     + availableUpdateInfo.availableVersion + ".apk";
-                mDownloadFile = new File(dir, filename);
+                File file = new File(dir, filename);
+                File partial = new File(dir, filename + PARTIAL_SUFFIX);
+                Call call = PinnedTls.client().newCall(new Request.Builder().url(url).build());
+                mDownloadCall = call;
+                mDownloadFile = file;
                 mDownloadVersion = availableUpdateInfo.availableVersion;
-                // The app's own folder: no storage permission, and the only kind of
-                // destination Android 10+ allows besides the public standard folders.
-                DownloadManager.Request request =
-                    new DownloadManager.Request(availableUpdateInfo.updateUri)
-                        .setDestinationInExternalFilesDir(mApplication, DOWNLOAD_SUBDIR, filename)
-                        .setNotificationVisibility(
-                            DownloadManager.Request.VISIBILITY_VISIBLE);
-                mDownloadId = mDownloadManager.enqueue(request);
                 // Take the "Download" bar down while this download runs; the next check after it
                 // ends brings back whichever bar applies (the "Install" bar on success).
                 EventBus.getDefault().removeStickyEvent(UpdateAvailableEvent.class);
-                // The Downloads provider (another app) sends ACTION_DOWNLOAD_COMPLETE, so the
-                // receiver must be exported; it ignores every download id but ours.
-                mDownloadReceiver = new DownloadUpdateReceiver();
-                ContextCompat.registerReceiver(mApplication, mDownloadReceiver,
-                    sDownloadCompleteIntentFilter, ContextCompat.RECEIVER_EXPORTED);
-                LOG.i("Starting download: " + availableUpdateInfo.updateUri
-                    + " -> " + filename + " in " + dir);
+                call.enqueue(new Callback() {
+                    @Override public void onFailure(@NonNull Call c, @NonNull IOException e) {
+                        LOG.w("Update download failed: %1$s: %2$s", url, e.getMessage());
+                        mMainHandler.post(() -> finishDownload(c, false));
+                    }
+
+                    @Override public void onResponse(@NonNull Call c, @NonNull okhttp3.Response response) {
+                        boolean ok = false;
+                        try (okhttp3.Response r = response) {
+                            if (!r.isSuccessful() || r.body() == null) {
+                                LOG.w("Update download failed with HTTP %1$d: %2$s", r.code(), url);
+                            } else {
+                                try (BufferedSink sink = Okio.buffer(Okio.sink(partial))) {
+                                    sink.writeAll(r.body().source());
+                                }
+                                ok = partial.renameTo(file);
+                                if (!ok) LOG.w("Could not move the download to %1$s", file);
+                            }
+                        } catch (IOException | RuntimeException e) {  // never let a write failure escape OkHttp's thread
+                            LOG.w("Update download failed: %1$s: %2$s", url, e.getMessage());
+                        }
+                        if (!ok && partial.exists() && !partial.delete()) {
+                            LOG.w("Could not delete a partial download: %1$s", partial);
+                        }
+                        boolean success = ok;
+                        mMainHandler.post(() -> finishDownload(c, success));
+                    }
+                });
+                LOG.i("Starting download: " + url + " -> " + filename + " in " + dir);
                 return true;
             } catch (Exception e) {
                 LOG.e(e, "Failed to download application update from "
                     + availableUpdateInfo.updateUri);
+                mDownloadCall = null;
                 return false;
             }
         }
@@ -210,42 +241,19 @@ public class UpdateManager {
 
     /** Stops any currently running download. */
     public boolean cancelDownload() {
-        if (isDownloadInProgress()) {
-            mDownloadManager.remove(mDownloadId);
-            mDownloadId = -1;
-            unregisterDownloadReceiver();
-            return true;
-        }
-        return false;
-    }
-
-    /**
-     * Removes any download of this app that DownloadManager still holds (one started before
-     * the app was restarted keeps running and would write to the same file).
-     */
-    private void removeOurDownloads() {
-        try (Cursor cursor = mDownloadManager.query(new DownloadManager.Query().setFilterByStatus(
-            DownloadManager.STATUS_PENDING | DownloadManager.STATUS_RUNNING
-                | DownloadManager.STATUS_PAUSED))) {
-            while (cursor.moveToNext()) {
-                long id = cursor.getLong(cursor.getColumnIndex(DownloadManager.COLUMN_ID));
-                mDownloadManager.remove(id);
-                LOG.i("Removed an earlier update download %1$d", id);
+        synchronized (mDownloadLock) {
+            if (isDownloadInProgress()) {
+                mDownloadCall.cancel();
+                mDownloadCall = null;
+                return true;
             }
-        }
-    }
-
-    private void unregisterDownloadReceiver() {
-        if (mDownloadReceiver != null) {
-            mApplication.unregisterReceiver(mDownloadReceiver);
-            mDownloadReceiver = null;
+            return false;
         }
     }
 
     /**
-     * True for the update files this class writes. A download in progress writes to the
-     * same name, so callers skip the folder while one runs, and DownloadedUpdateInfo
-     * rejects a cut-off file as not a valid APK.
+     * True for the update files this class writes. A download writes to a ".part" file and
+     * renames it once complete, so a cut-off download never looks like an update.
      */
     private static boolean isUpdateApk(File file) {
         String name = file.getName();
@@ -266,7 +274,7 @@ public class UpdateManager {
         File[] files = dir.listFiles();
         if (files == null) return;
         for (File file : files) {
-            if (isUpdateApk(file) && !file.delete()) {
+            if ((isUpdateApk(file) || file.getName().endsWith(PARTIAL_SUFFIX)) && !file.delete()) {
                 LOG.w("Could not delete an old update: %1$s", file);
             }
         }
@@ -301,8 +309,6 @@ public class UpdateManager {
         mServer = packageServer;
         mSettings = settings;
         mPackageManager = application.getPackageManager();
-        mDownloadManager =
-            (DownloadManager) application.getSystemService(Context.DOWNLOAD_SERVICE);
         mCurrentVersion = getCurrentVersion();
         mLastAvailableUpdateInfo = AvailableUpdateInfo.getInvalid(mCurrentVersion);
         mLastDownloadedUpdateInfo = DownloadedUpdateInfo.getInvalid(mCurrentVersion);
@@ -372,7 +378,7 @@ public class UpdateManager {
                 mLastAvailableUpdateInfo =
                     AvailableUpdateInfo.fromResponse(mCurrentVersion, response);
                 if (isDownloadInProgress()) {
-                    return;  // the folder holds a partial file; the receiver posts the events
+                    return;  // a download runs; finishDownload posts the events
                 }
                 mLastDownloadedUpdateInfo = getLastDownloadedUpdateInfo();
                 LOG.i("received package index; lastAvailableUpdate: " + mLastAvailableUpdateInfo
@@ -396,100 +402,50 @@ public class UpdateManager {
         }
     }
 
-    /**
-     * A {@link BroadcastReceiver} that listens for
-     * {@code DownloadManager.ACTION_DOWNLOAD_COMPLETED} intents.
-     */
-    private class DownloadUpdateReceiver extends BroadcastReceiver {
+    /** Ends a download on the main thread: checks the downloaded APK and posts the matching events. */
+    private void finishDownload(Call call, boolean success) {
+        synchronized (mDownloadLock) {
+            if (call != mDownloadCall) return;  // cancelled, or replaced by a newer download
+            mDownloadCall = null;
+            if (!success) return;
 
-        @Override public void onReceive(Context context, Intent intent) {
-            synchronized (mDownloadLock) {
-                if (!isDownloadInProgress()) {
-                    return;  // the receiver is unregistered whenever no download runs
-                }
+            // The file this class chose: the one the FileProvider can hand to the installer.
+            mLastDownloadedUpdateInfo = DownloadedUpdateInfo.fromUri(
+                mCurrentVersion, "file://" + mDownloadFile.getAbsolutePath());
+            LOG.i("downloaded update: " + mLastDownloadedUpdateInfo);
 
-                long receivedDownloadId =
-                    intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
-                if (mDownloadId != receivedDownloadId) {
-                    LOG.d(
-                        "Received an ACTION_DOWNLOAD_COMPLETED intent with download ID "
-                            + receivedDownloadId + " when the expected download ID is "
-                            + mDownloadId + ". Download was probably initiated by another "
-                            + " application.");
-                    return;
-                }
+            if (!mLastDownloadedUpdateInfo.isValid) {
+                LOG.w(
+                    "The last update downloaded from the server is invalid. Update checks "
+                        + "will not occur for the next %1$d seconds.",
+                    mSettings.getApkUpdateInterval());
 
-                try (Cursor cursor = mDownloadManager.query(
-                    new DownloadManager.Query().setFilterById(receivedDownloadId))) {
-                    if (!cursor.moveToFirst()) {
-                        LOG.w(
-                            "Received download ID " + receivedDownloadId + " does not exist.");
-                        mDownloadId = -1;
-                        unregisterDownloadReceiver();
-                        return;
-                    }
+                // Set the last available update info to an invalid value so as to prevent
+                // further download attempts.
+                mLastAvailableUpdateInfo = AvailableUpdateInfo.getInvalid(mCurrentVersion);
 
-                    int status = cursor.getInt(
-                        cursor.getColumnIndex(DownloadManager.COLUMN_STATUS));
-                    if (status != DownloadManager.STATUS_SUCCESSFUL
-                        && status != DownloadManager.STATUS_FAILED) {
-                        return;  // not finished: a broadcast this download did not send
-                    }
-                    // Our download has ended: stop listening.
-                    mDownloadId = -1;
-                    unregisterDownloadReceiver();
-                    if (status != DownloadManager.STATUS_SUCCESSFUL) {
-                        LOG.w("Update download failed with status " + status + ".");
-                        // TODO: Consider firing an event.
-                        return;
-                    }
-
-                    String localUri = cursor.getString(
-                        cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI));
-                    if (localUri != null
-                        && !Uri.parse(localUri).getPath().equals(mDownloadFile.getAbsolutePath())) {
-                        LOG.w("Download landed at %1$s, not %2$s", localUri, mDownloadFile);
-                    }
-                }
-
-                // The file this class chose: the one the FileProvider can hand to the installer.
-                mLastDownloadedUpdateInfo = DownloadedUpdateInfo.fromUri(
-                    mCurrentVersion, "file://" + mDownloadFile.getAbsolutePath());
-                LOG.i("downloaded update: " + mLastDownloadedUpdateInfo);
-
-                if (!mLastDownloadedUpdateInfo.isValid) {
-                    LOG.w(
-                        "The last update downloaded from the server is invalid. Update checks "
-                            + "will not occur for the next %1$d seconds.",
-                        mSettings.getApkUpdateInterval());
-
-                    // Set the last available update info to an invalid value so as to prevent
-                    // further download attempts.
-                    mLastAvailableUpdateInfo = AvailableUpdateInfo.getInvalid(mCurrentVersion);
-
-                    return;
-                }
-
-                if (!mLastAvailableUpdateInfo.availableVersion
-                    .greaterThanOrEqualTo(mLastDownloadedUpdateInfo.downloadedVersion)) {
-                    LOG.w(
-                        "The last update downloaded from the server was reported to have "
-                            + "version '%1$s' but actually has version '%2$s'. This "
-                            + "indicates a server configuration problem. Update checks "
-                            + "will not occur for the next %3$d seconds.",
-                        mLastAvailableUpdateInfo.availableVersion.toString(),
-                        mLastDownloadedUpdateInfo.downloadedVersion.toString(),
-                        mSettings.getApkUpdateInterval());
-
-                    // Set the last available update info to an invalid value so as to prevent
-                    // further download attempts.
-                    mLastAvailableUpdateInfo = AvailableUpdateInfo.getInvalid(mCurrentVersion);
-
-                    return;
-                }
-
-                postEvents();
+                return;
             }
+
+            if (!mLastAvailableUpdateInfo.availableVersion
+                .greaterThanOrEqualTo(mLastDownloadedUpdateInfo.downloadedVersion)) {
+                LOG.w(
+                    "The last update downloaded from the server was reported to have "
+                        + "version '%1$s' but actually has version '%2$s'. This "
+                        + "indicates a server configuration problem. Update checks "
+                        + "will not occur for the next %3$d seconds.",
+                    mLastAvailableUpdateInfo.availableVersion.toString(),
+                    mLastDownloadedUpdateInfo.downloadedVersion.toString(),
+                    mSettings.getApkUpdateInterval());
+
+                // Set the last available update info to an invalid value so as to prevent
+                // further download attempts.
+                mLastAvailableUpdateInfo = AvailableUpdateInfo.getInvalid(mCurrentVersion);
+
+                return;
+            }
+
+            postEvents();
         }
     }
 }
